@@ -1,55 +1,115 @@
+using System;
+using AIGame.Core;
+using AIGame.Core.Enums;
+using AIGame.Core.States;
+using AIGame.Input;
+using AIGame.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 
 namespace AIGame;
 
+/// <summary>Game entry: creates the shared services and delegates Update/Draw to the current game state.</summary>
 public class Game1 : Microsoft.Xna.Framework.Game
 {
-    private GraphicsDeviceManager _graphics;
-    private SpriteBatch _spriteBatch;
+    private readonly GraphicsDeviceManager _graphics;
+    private readonly InputManager _input = new();
+    private readonly GameStateMachine _stateMachine = new();
+
+    private SpriteBatch _spriteBatch = null!;
+    private PlaceholderTextures _textures = null!;
+    private VirtualResolutionRenderer _renderer = null!;
+    private bool _isApplyingResize;
 
     public Game1()
     {
-        _graphics = new GraphicsDeviceManager(this);
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = GameConfig.Display.VirtualWidth * GameConfig.Display.InitialWindowScale,
+            PreferredBackBufferHeight = GameConfig.Display.VirtualHeight * GameConfig.Display.InitialWindowScale,
+        };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
-    }
-
-    protected override void Initialize()
-    {
-        // TODO: Add your initialization logic here
-
-        base.Initialize();
+        Window.AllowUserResizing = true;
+        Window.ClientSizeChanged += OnClientSizeChanged;
     }
 
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
+        _textures = new PlaceholderTextures(GraphicsDevice);
+        _renderer = new VirtualResolutionRenderer(GraphicsDevice, GameConfig.Display.VirtualWidth, GameConfig.Display.VirtualHeight);
+        UpdateRendererDestination();
 
-        // TODO: use this.Content to load your game content here
+        RegisterStates();
+        _stateMachine.Start(GameState.MainMenu);
+    }
+
+    protected override void UnloadContent()
+    {
+        _renderer.Dispose();
+        _textures.Dispose();
+        _spriteBatch.Dispose();
+        base.UnloadContent();
     }
 
     protected override void Update(GameTime gameTime)
     {
-#if !__IOS__
-        // Exit the game if the Back button (GamePad) or Escape key (Keyboard) is pressed.
-        // (iOS does not allow programmatically closing an app.)
-        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || Keyboard.GetState().IsKeyDown(Keys.Escape))
-            Exit();
-#endif
+        _input.Update();
 
-        // TODO: Add your update logic here
+        float deltaTime = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, GameConfig.Time.MaxDeltaTime);
+        _stateMachine.Update(deltaTime);
 
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(Color.CornflowerBlue);
-
-        // TODO: Add your drawing code here
+        _renderer.BeginVirtual();
+        _stateMachine.Draw(_spriteBatch);
+        _renderer.EndVirtual(_spriteBatch, GameConfig.UI.LetterboxColor);
 
         base.Draw(gameTime);
+    }
+
+    private void RegisterStates()
+    {
+        var playing = new PlayingState(_stateMachine, _input, _textures);
+
+        _stateMachine.Register(new MainMenuState(_stateMachine, _input, _textures, playing, Exit));
+        _stateMachine.Register(playing);
+        _stateMachine.Register(new PausedState(_stateMachine, _input, _textures, playing));
+        _stateMachine.Register(new RunEndedState(
+            GameState.GameOver, _stateMachine, _input, _textures, playing, GameConfig.UI.GameOverText, GameConfig.UI.GameOverBackground));
+        _stateMachine.Register(new RunEndedState(
+            GameState.Victory, _stateMachine, _input, _textures, playing, GameConfig.UI.VictoryText, GameConfig.UI.VictoryBackground));
+    }
+
+    private void OnClientSizeChanged(object? sender, EventArgs e)
+    {
+        Rectangle bounds = Window.ClientBounds;
+        if (_isApplyingResize || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+
+        _isApplyingResize = true;
+        _graphics.PreferredBackBufferWidth = bounds.Width;
+        _graphics.PreferredBackBufferHeight = bounds.Height;
+        _graphics.ApplyChanges();
+        _isApplyingResize = false;
+
+        UpdateRendererDestination();
+    }
+
+    private void UpdateRendererDestination()
+    {
+        if (_renderer is null)
+        {
+            return;
+        }
+
+        PresentationParameters parameters = GraphicsDevice.PresentationParameters;
+        _renderer.UpdateDestination(parameters.BackBufferWidth, parameters.BackBufferHeight);
     }
 }

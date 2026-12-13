@@ -1,23 +1,129 @@
-Lantern Hollow
-2D platformer. MonoGame 3.8, DesktopGL (Windows), .NET 10, C#.
+AGENTS.md
 
-Commands
-Build: dotnet build -warnaserror
-Test: dotnet test
-Run: dotnet run --project Platforms/DesktopGL
+Instructions for AI coding agents working on this repository. Read this file fully before every task. It is the single source of truth for the game design and the coding rules.
 
-Map
-Source/Game1.cs the game loop, shared by every platform project
-Source/Tuning.cs all game numbers (pixels and seconds, Y points down)
-Tests/ xUnit tests, run with dotnet test
-Content/Assets/ raw art and sound; register each file in Content/Builder/Builder.cs
-Platforms/DesktopGL/ entry point only, no game logic
+1. Project overview
 
-Rules
-All game numbers live in Source/Tuning.cs.
-Never edit a test to make it pass.
-Keep changes small. Touch only files named in the task. Ask before adding a package.
-After every change: build, then test.
+2D pixel-art vampire survivors-style vertical slice. The player is a mage who auto-fires toward the mouse cursor, survives 3 timed phases and then defeats the boss Lethora.
 
-Not now
-No menus, no save system, no multiplayer.
+Engine: MonoGame 3.8.x, C#, .NET 8
+Platform project: AIGame.WindowsDX12 (Visual Studio). Keep platform-specific code out of game logic.
+Input: keyboard + mouse. WASD moves, mouse aims (aim is relative to the world, not the screen).
+Art: placeholders only for now. Generate colored 1x1 / simple-shape textures in code. Do NOT touch the Content project unless asked.
+Placeholder colors: Arcane = purple, Fire = orange, Lightning = yellow.
+2. Coding rules (mandatory)
+Time and performance
+Every movement, timer, cooldown, regeneration and animation uses deltaTime ((float)gameTime.ElapsedGameTime.TotalSeconds). Never assume a fixed frame rate.
+Clamp deltaTime (max 0.1 s) so a pause/lag spike does not teleport entities.
+Use object pooling for projectiles, enemies, pickups and floating effects. No new of gameplay objects inside Update.
+Avoid per-frame allocations (no LINQ, no foreach over non-struct enumerators, no string concatenation in Update/Draw, no new lists each frame). Reuse buffers.
+Cap simultaneous enemies at GameConfig.MaxEnemies (150).
+Collisions
+Use circle (or AABB) colliders defined in GameConfig, never hardcoded in logic.
+Use a spatial hash grid for broad-phase. Do not do O(n²) checks between all entities.
+Projectiles use a swept check (previous position -> current position) so they never tunnel through enemies.
+A piercing projectile hits each enemy only once (track hit ids per projectile, pooled and cleared on reuse).
+Resolve collisions in a dedicated CollisionSystem, not inside entity classes.
+Architecture
+Separate Update from Draw. Draw never changes game state.
+Split into systems/managers: InputManager, Camera2D, CollisionSystem, ProjectileSystem, EnemySystem, SpawnDirector, PhaseManager, PowerUpSystem, PickupSystem, BossController, HudRenderer, ScreenManager/game state machine.
+Game states: MainMenu, Playing, Paused, GameOver, Victory. Use an explicit state machine.
+Prefer composition and small interfaces over deep inheritance. Enemy behaviors (chase melee, ranged keep-distance, melee+ranged) are strategy/behavior classes, not copy-pasted code.
+Use enums for Element, EnemyType, PowerUpType, GameState. No magic strings or magic numbers.
+Use events/callbacks (e.g. OnEnemyDied, OnPhaseChanged) to decouple systems (drops, UI, spawner).
+Inject a Random instance (seedable) so the RNG can be tested.
+Configuration
+All tunable numbers live in GameConfig.cs (or data classes referenced by it). Zero hardcoded gameplay values in logic code.
+Group config by topic: Player, Enemies, Boss, Phases, Elements, PowerUps, Spawning, Pickups, Camera, UI.
+Rendering
+Virtual resolution 640x360 drawn to a RenderTarget2D, then scaled to the window with integer/pixel-perfect scaling and SamplerState.PointClamp. Letterbox if the aspect ratio differs.
+Mouse position: window -> virtual resolution -> world, using the inverse of the camera matrix. Aiming must stay correct when the camera moves and when the window is resized.
+Camera follows the player smoothly. The map is infinite (no bounds). Draw a simple tiled/grid placeholder background based on camera position.
+Cull: don't draw entities outside the camera view.
+Code quality
+Clear names, small methods, one responsibility per class. File name = class name.
+Nullable reference types enabled. No empty catch. No commented-out dead code.
+Short XML doc comments on public APIs only.
+After each task: the project must build with zero errors and run. Do not leave half-finished features.
+Do not refactor or rename unrelated code. Do not add NuGet packages without asking.
+If something in the spec is ambiguous or conflicts, ask instead of guessing, and list the assumption you made.
+3. Elements
+
+Elements: Arcane, Fire, Lightning. Applies to player attacks vs enemy element (including Lethora, who is Arcane).
+
+Attacker -> Target	Multiplier
+Lightning -> Fire	x1.5
+Fire -> Arcane	x1.5
+Arcane -> Lightning	x1.5
+Lightning -> Arcane	x0.5
+Arcane -> Fire	x0.5
+Fire -> Lightning	x0.5
+Same element	x1.0
+
+Enemy and boss attacks have no elemental modifier against the player (flat damage).
+
+4. Player
+Starts as Arcane. The element only changes through type-change pickups. It never resets (not on phase change, not on timer).
+Move speed: 140 px/s (virtual resolution pixels).
+Fires automatically toward the mouse at the attack rate. 0.5 s of invulnerability after taking damage.
+Projectile: speed 400 px/s, range 400 px, pierces up to 10 enemies, hits each enemy once.
+Phase	Max HP	Base damage	Attack rate
+1	500	100	1/s
+2	700	400	1/s
+3 (and boss fight)	1500	700	1/s
+
+On phase change: HP is fully restored to the new max, and the 5 timed power-ups are reset (removed). Element is kept.
+
+5. Enemies
+
+Each enemy type exists in 3 elemental variants (Arcane / Fire / Lightning), e.g. "Fire Orc". Variants only change element and color; stats are identical. Element is rolled 33% each at spawn. Enemy projectile speed: 220 px/s.
+
+Type	HP	Damage	Attack rate	Move speed	Behavior
+Orc	300	40	3/s	90	Chases the player and attacks in melee (range 20)
+Demon	800	100	1/s	110	Chases. Melee range 28 (no cooldown) + long-range attack (range 180, 3 s cooldown). The long-range attack is always prioritized when off cooldown
+Dragon	2500	200	1/s	60	Ranged only. Keeps ~200 px from the player and shoots
+Lethora (boss, Arcane)	7000	300	1/s	50	Ranged only. Keeps ~240 px from the player and shoots
+6. Phases, spawning and enemy intensity
+Phases: Phase 1, Phase 2, Phase 3 (120 s each, same map) then the Boss phase.
+Spawn probabilities per phase (enemy type chosen per enemy, individually):
+Phase	Orc	Demon	Dragon	Drop chance
+1	85%	15%	0%	20%
+2	50%	40%	10%	30%
+3	20%	50%	30%	40%
+Boss	20%	50%	30%	40%
+Enemy intensity (GameConfig): Phase 1 = 0.4, Phase 2 = 0.6, Phase 3 = 0.8, Boss = 1.0.
+Group size = round(BaseGroupSize * intensity) with BaseGroupSize = 12 -> 5 / 7 / 10 / 12 enemies.
+Groups spawn in a cluster just outside the camera view, around the player.
+Normal phases: a new group spawns every 8 s, but only if fewer than 3 active groups exist. A group stops counting as active when less than 10% of its original members are alive. Global cap: 150 enemies.
+Phase flow: when a phase's 120 s end, spawning stops. The next phase starts only when all enemies are dead, and its 120 s timer starts at that moment.
+7. Boss phase (Lethora)
+Normal spawning is disabled. Only Lethora summons enemies.
+Lethora spawns together with the first group (intensity 100% -> 12 enemies).
+She has one active group at a time. When the current group is completely dead, a 5 s timer starts, then the next group spawns. Repeat until she or the player dies.
+Lethora drops 1 power-up with 100% chance on death (same split as other drops, see section 8). Summoned enemies drop normally (40%).
+Victory: Lethora is dead and all enemies on the field are dead. When she dies, summoning stops. Player death before that = Game Over.
+Show the boss HP bar while she is alive.
+8. Drops and power-ups
+On enemy death, roll the phase drop chance. If it succeeds: 70% timed power-up (14% each of 5 types) and 30% type-change (10% each element).
+Drops stay on the ground 15 s, are collected on touch, with a small magnet/attraction radius. Both values in GameConfig.
+
+Timed power-ups (60 s each). Stacks of the same or different types are allowed. Each stack has its own independent 60 s timer.
+
+Power-up	Effect per stack
+Fire rate	+25% attack rate (additive)
+Damage	+25% damage (additive)
+Extra projectile	+1 projectile, fan spread with 10° between shots
+Clone	A clone of the mage stays beside the player and shoots in the opposite direction, at the same time. Extra clones are placed at 90° and 270°; each fires opposite to the player's aim relative to its own slot (keep this simple and configurable)
+Regeneration	+10 HP/s, never above max HP
+
+Type-change power-ups (Arcane / Fire / Lightning): set the player's element immediately. No duration. The element stays until another type-change pickup is collected.
+
+9. HUD and screens
+HUD: HP bar, phase name + phase timer, active timed power-ups with remaining time (and stack counts), boss HP bar, current element indicator.
+Screens: Main Menu (Enter to start), Pause (Esc), Game Over and Victory (R to restart). Restart must fully reset all systems and pools.
+10. Workflow for the agent
+Read this file, then inspect the existing code before changing anything.
+Implement only the requested step. Keep it testable and playable.
+Put new constants in GameConfig. Reuse existing systems.
+Build, fix all warnings you introduced, and run.
+End each task with a short summary: files created/changed, how to test it manually, and any assumptions or open questions.

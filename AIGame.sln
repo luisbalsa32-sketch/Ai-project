@@ -1,13 +1,23 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.11.12324.101
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Platforms", "Platforms", "{2DAE4946-4300-46EB-BCB5-B81B497ACE6A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIGame.WindowsDX12", "Platforms\WindowsDX12\AIGame.WindowsDX12.csproj", "{C20E6CF0-E514-4E8D-9A5B-07D8C53B2A4A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Content", "Content\Content.csproj", "{17EF1196-C51F-47C0-B848-788722F33A9A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Itens de Solução", "Itens de Solução", "{8A817E9B-09B9-4159-814E-34B6939BC52D}"
+	ProjectSection(SolutionItems) = preProject
+		AGENTS.md = AGENTS.md
+		CLAUDE.md = CLAUDE.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIGame.Tests", "Tests\AIGame.Tests\AIGame.Tests.csproj", "{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -43,11 +53,27 @@ Global
 		{17EF1196-C51F-47C0-B848-788722F33A9A}.Release|x64.Build.0 = Release|Any CPU
 		{17EF1196-C51F-47C0-B848-788722F33A9A}.Release|x86.ActiveCfg = Release|Any CPU
 		{17EF1196-C51F-47C0-B848-788722F33A9A}.Release|x86.Build.0 = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|x64.Build.0 = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Debug|x86.Build.0 = Debug|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|x64.ActiveCfg = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|x64.Build.0 = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|x86.ActiveCfg = Release|Any CPU
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{C20E6CF0-E514-4E8D-9A5B-07D8C53B2A4A} = {2DAE4946-4300-46EB-BCB5-B81B497ACE6A}
+		{E7841AD2-D873-4A6C-A875-AF2E91BAFB1A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C3820F95-2F12-4230-BFFD-E304707CF8DB}
 	EndGlobalSection
 EndGlobal
