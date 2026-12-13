@@ -68,6 +68,18 @@ public static class GameConfig
 
         public const float ProjectileColliderRadius = 3f;
 
+        /// <summary>World position where every run starts.</summary>
+        public static readonly Vector2 SpawnPosition = Vector2.Zero;
+
+        /// <summary>Aim direction (normalized) before the mouse first moves.</summary>
+        public static readonly Vector2 InitialAimDirection = Vector2.UnitX;
+
+        /// <summary>Below this mouse-to-player distance the previous aim direction is kept.</summary>
+        public const float MinAimDistance = 0.5f;
+
+        /// <summary>Side of the placeholder square drawn for the player.</summary>
+        public const int DrawSize = 12;
+
         // Indexed by PhaseId. The boss fight uses the Phase 3 stats.
         private static readonly PlayerPhaseStats[] StatsByPhase =
         {
@@ -266,6 +278,10 @@ public static class GameConfig
         public const float FollowSharpness = 8f;
 
         public const int BackgroundTileSize = 32;
+
+        /// <summary>Checkerboard colors of the placeholder world background.</summary>
+        public static readonly Color BackgroundTileColorA = new(34, 40, 52);
+        public static readonly Color BackgroundTileColorB = new(40, 47, 61);
     }
 
     /// <summary>Placeholder screens and HUD.</summary>
@@ -273,7 +289,6 @@ public static class GameConfig
     {
         public static readonly Color LetterboxColor = Color.Black;
         public static readonly Color MainMenuBackground = new(20, 14, 32);
-        public static readonly Color PlayingBackground = new(34, 40, 52);
         public static readonly Color PauseOverlay = new(0, 0, 0, 160);
         public static readonly Color GameOverBackground = new(60, 12, 16);
         public static readonly Color VictoryBackground = new(16, 50, 28);
@@ -293,5 +308,15 @@ public static class GameConfig
 
         /// <summary>Vertical gap between a heading and its hint, in virtual pixels.</summary>
         public const int HintGap = 24;
+
+        /// <summary>Line drawn from the player's centre in the aim direction.</summary>
+        public const float AimMarkerLength = 14f;
+        public const float AimMarkerThickness = 2f;
+        public static readonly Color AimMarkerColor = new(240, 240, 250);
+
+        /// <summary>Cross drawn at the mouse world position (odd size keeps it centred).</summary>
+        public const int CrosshairSize = 7;
+        public const int CrosshairThickness = 1;
+        public static readonly Color CrosshairColor = new(240, 240, 250);
     }
 }

@@ -74,7 +74,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
 
     private void RegisterStates()
     {
-        var playing = new PlayingState(_stateMachine, _input, _textures);
+        var playing = new PlayingState(_stateMachine, _input, _textures, _renderer);
 
         _stateMachine.Register(new MainMenuState(_stateMachine, _input, _textures, playing, Exit));
         _stateMachine.Register(playing);
