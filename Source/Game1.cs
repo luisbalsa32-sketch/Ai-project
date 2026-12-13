@@ -29,7 +29,8 @@ public class Game1 : Microsoft.Xna.Framework.Game
             PreferredBackBufferHeight = GameConfig.Display.VirtualHeight * GameConfig.Display.InitialWindowScale,
         };
         Content.RootDirectory = "Content";
-        IsMouseVisible = true;
+        // The in-game crosshair replaces the system cursor.
+        IsMouseVisible = false;
         Window.AllowUserResizing = true;
         Window.ClientSizeChanged += OnClientSizeChanged;
     }

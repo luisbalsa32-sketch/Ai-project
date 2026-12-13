@@ -33,6 +33,9 @@ public sealed class Player
     /// <summary>Max HP, base damage and attack rate of the current phase.</summary>
     public PlayerPhaseStats Stats { get; private set; }
 
+    /// <summary>Power-up bonuses applied on top of <see cref="Stats"/>.</summary>
+    public PlayerModifiers Modifiers { get; } = new();
+
     /// <summary>Applies the phase stats and fully restores HP to the new max. The element is kept.</summary>
     public void SetPhase(PhaseId phase)
     {
@@ -48,6 +51,7 @@ public sealed class Player
         Position = spawnPosition;
         AimDirection = GameConfig.Player.InitialAimDirection;
         Element = GameConfig.Player.StartingElement;
+        Modifiers.Reset();
         SetPhase(PhaseId.Phase1);
     }
 }

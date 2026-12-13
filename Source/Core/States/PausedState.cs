@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Core.States;
 
-/// <summary>Freezes the run and draws it dimmed underneath. Escape resumes.</summary>
+/// <summary>Freezes the run and draws it dimmed underneath. Escape resumes; M returns to the main menu.</summary>
 public sealed class PausedState : IGameState
 {
     private readonly GameStateMachine _stateMachine;
@@ -39,13 +39,19 @@ public sealed class PausedState : IGameState
         {
             _stateMachine.ChangeState(GameState.Playing);
         }
+        else if (_input.IsKeyPressed(GameConfig.Controls.ReturnToMenu))
+        {
+            _stateMachine.ChangeState(GameState.MainMenu);
+        }
     }
 
     public void Draw(SpriteBatch spriteBatch)
     {
         const int width = GameConfig.Display.VirtualWidth;
         const int height = GameConfig.Display.VirtualHeight;
-        int textY = (height - BlockText.MeasureHeight(GameConfig.UI.HeadingCellSize)) / 2;
+        int headingHeight = BlockText.MeasureHeight(GameConfig.UI.HeadingCellSize);
+        int textY = (height - headingHeight) / 2;
+        int hintY = textY + headingHeight + GameConfig.UI.HintGap;
 
         _playing.Draw(spriteBatch);
 
@@ -53,6 +59,8 @@ public sealed class PausedState : IGameState
         spriteBatch.Draw(_textures.Pixel, new Rectangle(0, 0, width, height), GameConfig.UI.PauseOverlay);
         BlockText.DrawCentered(
             spriteBatch, _textures.Pixel, GameConfig.UI.PausedText, width, textY, GameConfig.UI.HeadingCellSize, GameConfig.UI.TextColor);
+        BlockText.DrawCentered(
+            spriteBatch, _textures.Pixel, GameConfig.UI.PauseHintText, width, hintY, GameConfig.UI.HintCellSize, GameConfig.UI.TextColor);
         spriteBatch.End();
     }
 }

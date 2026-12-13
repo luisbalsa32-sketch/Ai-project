@@ -50,6 +50,14 @@ public static class GameConfig
 
         /// <summary>Debug builds only: forces Victory from Playing.</summary>
         public const Keys DebugForceVictory = Keys.F2;
+
+        /// <summary>Returns to the main menu from the pause screen.</summary>
+        public const Keys ReturnToMenu = Keys.M;
+
+        /// <summary>Debug builds only: set the player's element (until type-change pickups exist).</summary>
+        public const Keys DebugSetArcane = Keys.D1;
+        public const Keys DebugSetFire = Keys.D2;
+        public const Keys DebugSetLightning = Keys.D3;
     }
 
     /// <summary>The mage controlled by the player.</summary>
@@ -271,6 +279,63 @@ public static class GameConfig
         public const float ChancePerElement = 0.10f;
     }
 
+    /// <summary>Broad-phase spatial hash grid, rebuilt every frame.</summary>
+    public static class Collision
+    {
+        /// <summary>Cell side in world pixels (larger than the biggest collider diameter).</summary>
+        public const float GridCellSize = 64f;
+
+        /// <summary>Hash table size; must be a power of two.</summary>
+        public const int GridBucketCount = 1024;
+
+        /// <summary>Colliders per frame: enemy cap plus room for the boss and debug targets.</summary>
+        public const int MaxColliders = 256;
+
+        /// <summary>(collider, cell) pairs per frame. A collider smaller than a cell touches at most 4 cells.</summary>
+        public const int MaxGridEntries = MaxColliders * 4;
+
+        /// <summary>Candidates returned by one broad-phase query.</summary>
+        public const int MaxCandidatesPerQuery = 128;
+    }
+
+    /// <summary>Projectile pooling and drawing.</summary>
+    public static class Projectiles
+    {
+        public const int PoolCapacity = 256;
+
+        /// <summary>Side of the placeholder square drawn for a projectile.</summary>
+        public const int DrawSize = 4;
+    }
+
+    /// <summary>Debug-build test targets (dummies). Unused in Release.</summary>
+    public static class DebugTargets
+    {
+        public const float Hp = 2000f;
+        public const float RespawnDelay = 1f;
+        public const float FlashDuration = 0.1f;
+        public const float ColliderRadius = 6f;
+        public const int DrawSize = 12;
+
+        /// <summary>Distance from the start of the three element dummies (Arcane up, Fire left, Lightning down).</summary>
+        public const float ElementRingDistance = 90f;
+
+        /// <summary>Row of dummies to the right of the start, to test pierce.</summary>
+        public const int PierceRowCount = 12;
+        public const float PierceRowStartDistance = 60f;
+        public const float PierceRowSpacing = 14f;
+        public const Element PierceRowElement = Element.Arcane;
+
+        public const int HpBarWidth = 14;
+        public const int HpBarHeight = 2;
+
+        /// <summary>Gap between the top of the dummy and its HP bar.</summary>
+        public const int HpBarGap = 2;
+
+        public static readonly Color HpBarBackColor = new(20, 20, 20);
+        public static readonly Color HpBarFillColor = new(80, 220, 90);
+        public static readonly Color FlashColor = Color.White;
+    }
+
     /// <summary>Camera behaviour and background grid.</summary>
     public static class Camera
     {
@@ -300,6 +365,7 @@ public static class GameConfig
         public const string GameOverText = "GAME OVER";
         public const string VictoryText = "VICTORY";
         public const string RestartHintText = "PRESS R";
+        public const string PauseHintText = "ESC RESUME   M MENU";
 
         /// <summary>Size in virtual pixels of one cell of the block font.</summary>
         public const int TitleCellSize = 8;
@@ -308,11 +374,6 @@ public static class GameConfig
 
         /// <summary>Vertical gap between a heading and its hint, in virtual pixels.</summary>
         public const int HintGap = 24;
-
-        /// <summary>Line drawn from the player's centre in the aim direction.</summary>
-        public const float AimMarkerLength = 14f;
-        public const float AimMarkerThickness = 2f;
-        public static readonly Color AimMarkerColor = new(240, 240, 250);
 
         /// <summary>Cross drawn at the mouse world position (odd size keeps it centred).</summary>
         public const int CrosshairSize = 7;

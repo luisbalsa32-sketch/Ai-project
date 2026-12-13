@@ -22,6 +22,7 @@ public sealed class GameStateMachine
         Allow(GameState.Playing, GameState.GameOver);
         Allow(GameState.Playing, GameState.Victory);
         Allow(GameState.Paused, GameState.Playing);
+        Allow(GameState.Paused, GameState.MainMenu);
         Allow(GameState.GameOver, GameState.Playing);
         Allow(GameState.Victory, GameState.Playing);
     }
