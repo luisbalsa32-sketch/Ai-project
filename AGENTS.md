@@ -79,7 +79,7 @@ On phase change: HP is fully restored to the new max, and the 5 timed power-ups 
 Each enemy type exists in 3 elemental variants (Arcane / Fire / Lightning), e.g. "Fire Orc". Variants only change element and color; stats are identical. Element is rolled 33% each at spawn. Enemy projectile speed: 220 px/s.
 
 Type	HP	Damage	Attack rate	Move speed	Behavior
-Orc	300	40	3/s	90	Chases the player and attacks in melee (range 20)
+Orc	300	60	2/s	90	Chases the player and attacks in melee (range 20). Originally 40 dmg at 3/s; changed because the player's 0.5 s invulnerability caps landed hits at 2/s, so the third hit's damage is split over the two
 Demon	800	100	1/s	110	Chases. Melee range 28 (no cooldown) + long-range attack (range 180, 3 s cooldown). The long-range attack is always prioritized when off cooldown
 Dragon	2500	200	1/s	60	Ranged only. Keeps ~200 px from the player and shoots
 Lethora (boss, Arcane)	7000	300	1/s	50	Ranged only. Keeps ~240 px from the player and shoots

@@ -14,6 +14,13 @@ public static class ElementRules
         return GameConfig.Elements.GetTableValue(attacker, target);
     }
 
+    /// <summary>Rolls an element with equal chance for each one.</summary>
+    public static Element RollRandom(Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        return (Element)random.Next(GameConfig.Elements.Count);
+    }
+
     private static void ThrowIfUndefined(Element element, string paramName)
     {
         if ((uint)element >= GameConfig.Elements.Count)

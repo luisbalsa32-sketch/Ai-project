@@ -1,3 +1,4 @@
+using System;
 using AIGame.Core.Enums;
 using AIGame.Entities;
 using AIGame.Input;
@@ -6,13 +7,12 @@ using AIGame.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 #if DEBUG
-using AIGame.Rendering.DevTools;
 using AIGame.Systems.DevTools;
 #endif
 
 namespace AIGame.Core.States;
 
-/// <summary>The run itself: movement, camera, aiming, auto-fire and projectile collisions.</summary>
+/// <summary>The run itself: movement, camera, aiming, auto-fire, enemies, projectiles and collisions.</summary>
 public sealed class PlayingState : IGameState
 {
     private readonly GameStateMachine _stateMachine;
@@ -29,39 +29,58 @@ public sealed class PlayingState : IGameState
         GameConfig.Collision.MaxColliders,
         GameConfig.Collision.MaxGridEntries);
 
+    private readonly CollisionSystem _collision;
     private readonly ProjectileSystem _projectiles;
     private readonly PlayerAttackSystem _playerAttack;
+    private readonly EnemySystem _enemies = new(GameConfig.MaxEnemies);
+    private readonly EnemyProjectileSystem _enemyProjectiles;
+    private readonly EnemyAttackContext _enemyAttacks;
 
     private readonly WorldGridRenderer _gridRenderer;
     private readonly PlayerRenderer _playerRenderer;
     private readonly ProjectileRenderer _projectileRenderer;
+    private readonly EnemyRenderer _enemyRenderer;
+    private readonly EnemyProjectileRenderer _enemyProjectileRenderer;
     private readonly CrosshairRenderer _crosshairRenderer;
+    private readonly PlayerHealthBarRenderer _healthBarRenderer;
 
 #if DEBUG
-    private readonly DebugTargetSystem _debugTargets = new();
-    private readonly TargetDummyRenderer _debugTargetRenderer;
+    private readonly DebugEnemySpawner _debugSpawner;
 #endif
 
     private Vector2 _mouseWorld;
 
     /// <summary>Creates the playing state and its run objects. They are reset, not recreated, by <see cref="StartNewRun"/>.</summary>
+    /// <param name="random">Shared seedable RNG (enemy elements, and later spawning and drops).</param>
     public PlayingState(
-        GameStateMachine stateMachine, InputManager input, PlaceholderTextures textures, VirtualResolutionRenderer virtualRenderer)
+        GameStateMachine stateMachine,
+        InputManager input,
+        PlaceholderTextures textures,
+        VirtualResolutionRenderer virtualRenderer,
+        Random random)
     {
+        ArgumentNullException.ThrowIfNull(random);
+
         _stateMachine = stateMachine;
         _input = input;
         _virtualRenderer = virtualRenderer;
 
-        var collision = new CollisionSystem(_collisionGrid, GameConfig.Collision.MaxCandidatesPerQuery);
-        _projectiles = new ProjectileSystem(collision, GameConfig.Projectiles.PoolCapacity);
+        _collision = new CollisionSystem(_collisionGrid, GameConfig.Collision.MaxCandidatesPerQuery);
+        _projectiles = new ProjectileSystem(_collision, GameConfig.Projectiles.PoolCapacity);
         _playerAttack = new PlayerAttackSystem(_projectiles);
+        _enemyProjectiles = new EnemyProjectileSystem(_collision, GameConfig.Enemies.ProjectilePoolCapacity);
+        _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
 
         _gridRenderer = new WorldGridRenderer(textures.Pixel);
         _playerRenderer = new PlayerRenderer(textures.Pixel);
         _projectileRenderer = new ProjectileRenderer(textures.Pixel);
+        _enemyRenderer = new EnemyRenderer(textures.Pixel);
+        _enemyProjectileRenderer = new EnemyProjectileRenderer(textures.Pixel);
         _crosshairRenderer = new CrosshairRenderer(textures.Pixel);
+        _healthBarRenderer = new PlayerHealthBarRenderer(textures.Pixel);
+
 #if DEBUG
-        _debugTargetRenderer = new TargetDummyRenderer(textures.Pixel);
+        _debugSpawner = new DebugEnemySpawner(_enemies, random);
 #endif
 
         StartNewRun();
@@ -70,7 +89,7 @@ public sealed class PlayingState : IGameState
     public GameState Id => GameState.Playing;
 
     /// <summary>
-    /// Resets every run object for a fresh run: player, camera, cooldown, projectiles and (Debug) dummies.
+    /// Resets every run object for a fresh run: player, camera, cooldown, enemies and both kinds of projectiles.
     /// Called before entering from the main menu or on restart, but not when resuming from pause.
     /// </summary>
     public void StartNewRun()
@@ -79,11 +98,10 @@ public sealed class PlayingState : IGameState
         _camera.SnapTo(_player.Position);
         _mouseWorld = _player.Position + _player.AimDirection;
         _projectiles.Clear();
+        _enemyProjectiles.Clear();
+        _enemies.Clear();
         _playerAttack.Reset();
         _collisionGrid.Clear();
-#if DEBUG
-        _debugTargets.Reset(_player.Position);
-#endif
     }
 
     public void Enter()
@@ -109,6 +127,7 @@ public sealed class PlayingState : IGameState
         }
 #endif
 
+        _player.UpdateTimers(deltaTime);
         Vector2 moveInput = _playerController.ReadMoveInput(_input);
         _playerController.Move(_player, moveInput, deltaTime);
 
@@ -119,13 +138,28 @@ public sealed class PlayingState : IGameState
         _mouseWorld = _camera.VirtualToWorld(mouseVirtual);
         _playerController.UpdateAim(_player, _mouseWorld);
 
+#if DEBUG
+        _debugSpawner.Update(_input, _player, _mouseWorld);
+#endif
+
+        _enemies.Update(_player, _enemyAttacks, deltaTime);
+
+        // Separation needs neighbours at their new positions; projectiles need the separated positions.
         RebuildCollisionGrid();
+        _collision.SeparateEnemies(_enemies, deltaTime);
+        RebuildCollisionGrid();
+
         _playerAttack.Update(_player, deltaTime);
         _projectiles.Update(deltaTime);
+        _enemyProjectiles.Update(_player, deltaTime);
 
-#if DEBUG
-        _debugTargets.Update(deltaTime);
-#endif
+        // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
+        _enemies.RemoveDead();
+
+        if (!_player.IsAlive)
+        {
+            _stateMachine.ChangeState(GameState.GameOver);
+        }
     }
 
     public void Draw(SpriteBatch spriteBatch)
@@ -134,21 +168,22 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.Transform);
         _gridRenderer.Draw(spriteBatch, visibleWorld);
-#if DEBUG
-        _debugTargetRenderer.Draw(spriteBatch, _debugTargets, visibleWorld);
-#endif
+        _enemyRenderer.Draw(spriteBatch, _enemies, visibleWorld);
         _playerRenderer.Draw(spriteBatch, _player);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
+        _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
         _crosshairRenderer.Draw(spriteBatch, _mouseWorld);
+        spriteBatch.End();
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _healthBarRenderer.Draw(spriteBatch, _player);
         spriteBatch.End();
     }
 
     private void RebuildCollisionGrid()
     {
         _collisionGrid.Clear();
-#if DEBUG
-        _debugTargets.RegisterColliders(_collisionGrid);
-#endif
+        _enemies.RegisterColliders(_collisionGrid);
     }
 
 #if DEBUG

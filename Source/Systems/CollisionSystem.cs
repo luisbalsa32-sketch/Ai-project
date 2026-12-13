@@ -3,10 +3,14 @@ using System.Diagnostics;
 using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
+using Microsoft.Xna.Framework;
 
 namespace AIGame.Systems;
 
-/// <summary>Resolves projectile hits: broad-phase via the grid, swept narrow-phase, pierce and elemental damage.</summary>
+/// <summary>
+/// Resolves collisions: player projectiles vs enemies (broad-phase via the grid, swept narrow-phase, pierce and
+/// elemental damage), enemy projectiles vs the player (swept, flat damage) and the soft separation between enemies.
+/// </summary>
 public sealed class CollisionSystem
 {
     private readonly SpatialHashGrid _grid;
@@ -50,6 +54,91 @@ public sealed class CollisionSystem
 
         Array.Clear(_candidates, 0, candidateCount);
         Array.Clear(_hits, 0, hitCount);
+    }
+
+    /// <summary>
+    /// Swept test of an enemy projectile's last step against the player. On contact the projectile is used up and the
+    /// player takes its flat damage (ignored while invulnerable). Returns true if the projectile touched the player.
+    /// </summary>
+    public bool ResolveEnemyProjectileHit(EnemyProjectile projectile, Player player)
+    {
+        if (projectile.HasHit || !player.IsAlive)
+        {
+            return false;
+        }
+
+        float combinedRadius = player.ColliderRadius + projectile.CollisionRadius;
+        if (!CollisionMath.SegmentIntersectsCircle(
+                projectile.PreviousPosition, projectile.Position, player.Position, combinedRadius, out _))
+        {
+            return false;
+        }
+
+        projectile.RegisterHit();
+        player.TakeDamage(projectile.Damage);
+        return true;
+    }
+
+    /// <summary>
+    /// Soft push-apart of overlapping enemies so they never sit on the same pixel. Uses the grid (rebuilt by the
+    /// caller after enemies moved) for neighbours; each overlapping pair is moved apart a fraction per second.
+    /// </summary>
+    public void SeparateEnemies(EnemySystem enemies, float deltaTime)
+    {
+        float response = MathF.Min(1f, GameConfig.Enemies.SeparationStrength * deltaTime);
+        if (response <= 0f)
+        {
+            return;
+        }
+
+        for (int i = 0; i < enemies.ActiveCount; i++)
+        {
+            Enemy enemy = enemies.GetActive(i);
+            if (enemy.IsAlive)
+            {
+                enemy.Position += ComputeSeparationPush(enemy) * response;
+            }
+        }
+    }
+
+    private Vector2 ComputeSeparationPush(Enemy enemy)
+    {
+        float padding = enemy.CollisionRadius + GameConfig.Enemies.MaxColliderRadius;
+        int candidateCount = _grid.QuerySegment(enemy.Position, enemy.Position, padding, _candidates);
+        Vector2 push = Vector2.Zero;
+
+        for (int i = 0; i < candidateCount; i++)
+        {
+            if (_candidates[i] is not Enemy other || ReferenceEquals(other, enemy) || !other.IsAlive)
+            {
+                continue;
+            }
+
+            Vector2 offset = enemy.Position - other.Position;
+            float minDistance = enemy.CollisionRadius + other.CollisionRadius;
+            float distanceSquared = offset.LengthSquared();
+            if (distanceSquared >= minDistance * minDistance)
+            {
+                continue;
+            }
+
+            float distance = MathF.Sqrt(distanceSquared);
+            Vector2 direction = distance > float.Epsilon ? offset / distance : CoincidentDirection(enemy, other);
+
+            // Each enemy of the pair removes half of the overlap.
+            push += direction * ((minDistance - distance) * 0.5f);
+        }
+
+        Array.Clear(_candidates, 0, candidateCount);
+        return push;
+    }
+
+    /// <summary>Deterministic, opposite directions for two enemies standing on exactly the same point.</summary>
+    private static Vector2 CoincidentDirection(Enemy enemy, Enemy other)
+    {
+        float angle = Math.Min(enemy.Id, other.Id) * GameConfig.Enemies.CoincidentSeparationAngleStep;
+        var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        return enemy.Id < other.Id ? direction : -direction;
     }
 
     private int CollectHitsSortedByDistance(Projectile projectile, int candidateCount)

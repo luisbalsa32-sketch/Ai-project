@@ -58,6 +58,26 @@ public static class GameConfig
         public const Keys DebugSetArcane = Keys.D1;
         public const Keys DebugSetFire = Keys.D2;
         public const Keys DebugSetLightning = Keys.D3;
+
+        /// <summary>Debug builds only: spawn an Orc / Demon / Dragon at the mouse with a random element.</summary>
+        public const Keys DebugSpawnOrc = Keys.Z;
+        public const Keys DebugSpawnDemon = Keys.X;
+        public const Keys DebugSpawnDragon = Keys.C;
+
+        /// <summary>Debug builds only: spawn a ring of Orcs around the player.</summary>
+        public const Keys DebugSpawnOrcRing = Keys.V;
+
+        /// <summary>Debug builds only: toggle player invulnerability (god mode).</summary>
+        public const Keys DebugToggleGodMode = Keys.B;
+    }
+
+    /// <summary>Random number generation. One seedable Random is created at startup and injected.</summary>
+    public static class Rng
+    {
+        /// <summary>When true the game always uses <see cref="FixedSeed"/>, so runs are reproducible.</summary>
+        public static readonly bool UseFixedSeed = false;
+
+        public static readonly int FixedSeed = 12345;
     }
 
     /// <summary>The mage controlled by the player.</summary>
@@ -88,6 +108,9 @@ public static class GameConfig
         /// <summary>Side of the placeholder square drawn for the player.</summary>
         public const int DrawSize = 12;
 
+        /// <summary>While invulnerable the player is hidden and shown alternately for this long.</summary>
+        public const float InvulnerabilityBlinkInterval = 0.08f;
+
         // Indexed by PhaseId. The boss fight uses the Phase 3 stats.
         private static readonly PlayerPhaseStats[] StatsByPhase =
         {
@@ -107,34 +130,92 @@ public static class GameConfig
         public const float ProjectileSpeed = 220f;
 
         /// <summary>How far an enemy projectile travels before it disappears.</summary>
-        public const float ProjectileRange = 320f;
+        public const float ProjectileRange = 400f;
 
         public const float ProjectileColliderRadius = 3f;
 
         /// <summary>How far a ranged enemy may drift from its keep-distance before it moves again.</summary>
-        public const float KeepDistanceTolerance = 16f;
+        public const float KeepDistanceTolerance = 20f;
+
+        /// <summary>A repositioning ranged enemy stops once it is this close to its exact keep-distance.</summary>
+        public const float KeepDistanceArrivalTolerance = 1f;
+
+        /// <summary>
+        /// Melee enemies stop approaching when the gap between the colliders is this fraction of their melee range,
+        /// so a small player step does not take them out of range at once.
+        /// </summary>
+        public const float MeleeApproachFraction = 0.5f;
+
+        /// <summary>Fraction of the overlap between two enemies removed per second by the soft separation.</summary>
+        public const float SeparationStrength = 12f;
+
+        /// <summary>Largest enemy collider radius; pads the separation query.</summary>
+        public const float MaxColliderRadius = 14f;
+
+        /// <summary>Angle step in radians (golden angle) used to push apart enemies standing on the exact same point.</summary>
+        public const float CoincidentSeparationAngleStep = 2.39996f;
+
+        public const float HitFlashDuration = 0.1f;
+
+        /// <summary>Seconds of float rounding tolerated when checking whether a cooldown has ended.</summary>
+        public const float TimerEpsilon = 0.001f;
 
         // Indexed by EnemyType.
         private static readonly EnemyStats[] StatsByType =
         {
-            // Orc: chases, melee only.
-            new(MaxHp: 300, Damage: 40f, AttacksPerSecond: 3f, MoveSpeed: 90f,
+            // Orc: chases, melee only. The design value was 40 dmg at 3/s, but the player's 0.5 s invulnerability
+            // caps landed hits at 2/s, so it attacks 2/s and the third hit's damage is split over the two (60 each).
+            new(MaxHp: 300, Damage: 60f, AttacksPerSecond: 2f, MoveSpeed: 90f,
                 MeleeRange: 20f, RangedAttackRange: 0f, RangedAttackCooldown: 0f,
-                KeepDistance: 0f, ColliderRadius: 7f),
+                KeepDistance: 0f, KeepDistanceTolerance: 0f, ColliderRadius: 6f),
 
             // Demon: chases, melee + long-range attack that is prioritized when off cooldown.
             new(MaxHp: 800, Damage: 100f, AttacksPerSecond: 1f, MoveSpeed: 110f,
                 MeleeRange: 28f, RangedAttackRange: 180f, RangedAttackCooldown: 3f,
-                KeepDistance: 0f, ColliderRadius: 9f),
+                KeepDistance: 0f, KeepDistanceTolerance: 0f, ColliderRadius: 8f),
 
             // Dragon: ranged only, keeps its distance.
             new(MaxHp: 2500, Damage: 200f, AttacksPerSecond: 1f, MoveSpeed: 60f,
                 MeleeRange: 0f, RangedAttackRange: 260f, RangedAttackCooldown: 0f,
-                KeepDistance: 200f, ColliderRadius: 12f),
+                KeepDistance: 200f, KeepDistanceTolerance: KeepDistanceTolerance, ColliderRadius: 14f),
         };
+
+        // Indexed by EnemyType: side of the placeholder square.
+        private static readonly int[] DrawSizeByType = { 12, 16, 28 };
 
         /// <summary>Stats of the given enemy type.</summary>
         public static EnemyStats GetStats(EnemyType type) => StatsByType[(int)type];
+
+        /// <summary>Side of the placeholder square drawn for the given enemy type.</summary>
+        public static int GetDrawSize(EnemyType type) => DrawSizeByType[(int)type];
+
+        /// <summary>Demon marker: dark square in the centre.</summary>
+        public const int DemonMarkerSize = 6;
+
+        /// <summary>Dragon marker: dark frame inside the square.</summary>
+        public const int DragonMarkerThickness = 3;
+
+        public static readonly Color MarkerColor = new(25, 20, 30);
+        public static readonly Color HitFlashColor = Color.White;
+
+        public const int HpBarHeight = 2;
+
+        /// <summary>Gap between the top of the enemy and its HP bar.</summary>
+        public const int HpBarGap = 2;
+
+        public static readonly Color HpBarBackColor = new(20, 20, 20);
+        public static readonly Color HpBarFillColor = new(220, 60, 60);
+
+        /// <summary>Enemy projectiles in flight at once.</summary>
+        public const int ProjectilePoolCapacity = 256;
+
+        /// <summary>Side of the colored core of an enemy projectile.</summary>
+        public const int ProjectileDrawSize = 6;
+
+        /// <summary>Outline that tells enemy projectiles apart from the player's.</summary>
+        public const int ProjectileOutlineThickness = 1;
+
+        public static readonly Color ProjectileOutlineColor = new(150, 0, 0);
     }
 
     /// <summary>The boss Lethora.</summary>
@@ -145,7 +226,7 @@ public static class GameConfig
         public static readonly EnemyStats Stats = new(
             MaxHp: 7000, Damage: 300f, AttacksPerSecond: 1f, MoveSpeed: 50f,
             MeleeRange: 0f, RangedAttackRange: 300f, RangedAttackCooldown: 0f,
-            KeepDistance: 240f, ColliderRadius: 16f);
+            KeepDistance: 240f, KeepDistanceTolerance: Enemies.KeepDistanceTolerance, ColliderRadius: 16f);
 
         /// <summary>Delay between the death of the last summoned group and the next summon.</summary>
         public const float SummonDelay = 5f;
@@ -288,7 +369,7 @@ public static class GameConfig
         /// <summary>Hash table size; must be a power of two.</summary>
         public const int GridBucketCount = 1024;
 
-        /// <summary>Colliders per frame: enemy cap plus room for the boss and debug targets.</summary>
+        /// <summary>Colliders per frame: enemy cap plus room for the boss.</summary>
         public const int MaxColliders = 256;
 
         /// <summary>(collider, cell) pairs per frame. A collider smaller than a cell touches at most 4 cells.</summary>
@@ -307,33 +388,11 @@ public static class GameConfig
         public const int DrawSize = 4;
     }
 
-    /// <summary>Debug-build test targets (dummies). Unused in Release.</summary>
-    public static class DebugTargets
+    /// <summary>Debug-build enemy spawning keys. Unused in Release.</summary>
+    public static class DebugSpawning
     {
-        public const float Hp = 2000f;
-        public const float RespawnDelay = 1f;
-        public const float FlashDuration = 0.1f;
-        public const float ColliderRadius = 6f;
-        public const int DrawSize = 12;
-
-        /// <summary>Distance from the start of the three element dummies (Arcane up, Fire left, Lightning down).</summary>
-        public const float ElementRingDistance = 90f;
-
-        /// <summary>Row of dummies to the right of the start, to test pierce.</summary>
-        public const int PierceRowCount = 12;
-        public const float PierceRowStartDistance = 60f;
-        public const float PierceRowSpacing = 14f;
-        public const Element PierceRowElement = Element.Arcane;
-
-        public const int HpBarWidth = 14;
-        public const int HpBarHeight = 2;
-
-        /// <summary>Gap between the top of the dummy and its HP bar.</summary>
-        public const int HpBarGap = 2;
-
-        public static readonly Color HpBarBackColor = new(20, 20, 20);
-        public static readonly Color HpBarFillColor = new(80, 220, 90);
-        public static readonly Color FlashColor = Color.White;
+        public const int OrcRingCount = 10;
+        public const float OrcRingRadius = 200f;
     }
 
     /// <summary>Camera behaviour and background grid.</summary>
@@ -379,5 +438,15 @@ public static class GameConfig
         public const int CrosshairSize = 7;
         public const int CrosshairThickness = 1;
         public static readonly Color CrosshairColor = new(240, 240, 250);
+
+        /// <summary>Temporary player HP bar (top-left, screen space) until the real HUD exists.</summary>
+        public const int PlayerHpBarX = 8;
+        public const int PlayerHpBarY = 8;
+        public const int PlayerHpBarWidth = 120;
+        public const int PlayerHpBarHeight = 8;
+        public const int PlayerHpBarBorder = 1;
+        public static readonly Color PlayerHpBarBorderColor = new(230, 230, 240);
+        public static readonly Color PlayerHpBarBackColor = new(40, 16, 20);
+        public static readonly Color PlayerHpBarFillColor = new(80, 220, 90);
     }
 }

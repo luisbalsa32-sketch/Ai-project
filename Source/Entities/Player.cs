@@ -1,3 +1,4 @@
+using System;
 using AIGame.Core;
 using AIGame.Core.Enums;
 using Microsoft.Xna.Framework;
@@ -23,6 +24,17 @@ public sealed class Player
 
     public float MaxHp { get; private set; }
 
+    public bool IsAlive => Hp > 0f;
+
+    /// <summary>Seconds left of the invulnerability that follows a hit.</summary>
+    public float InvulnerabilityTimeRemaining { get; private set; }
+
+    /// <summary>Debug god mode: when true no damage is taken. Cleared on reset.</summary>
+    public bool IgnoresDamage { get; set; }
+
+    /// <summary>True while damage is ignored (after a hit, or in god mode).</summary>
+    public bool IsInvulnerable => IgnoresDamage || InvulnerabilityTimeRemaining > 0f;
+
     /// <summary>Current element. Only type-change pickups change it; it never resets during a run.</summary>
     public Element Element { get; set; }
 
@@ -45,12 +57,39 @@ public sealed class Player
         Hp = MaxHp;
     }
 
+    /// <summary>
+    /// Applies flat damage (enemy attacks have no element modifier). Ignored while invulnerable or dead.
+    /// A hit that lands starts the invulnerability window. Returns true if the damage was applied.
+    /// </summary>
+    public bool TakeDamage(float amount)
+    {
+        if (amount <= 0f || !IsAlive || IsInvulnerable)
+        {
+            return false;
+        }
+
+        Hp = MathF.Max(0f, Hp - amount);
+        InvulnerabilityTimeRemaining = GameConfig.Player.InvulnerabilityDuration;
+        return true;
+    }
+
+    /// <summary>Advances the invulnerability window.</summary>
+    public void UpdateTimers(float deltaTime)
+    {
+        if (InvulnerabilityTimeRemaining > 0f)
+        {
+            InvulnerabilityTimeRemaining = MathF.Max(0f, InvulnerabilityTimeRemaining - deltaTime);
+        }
+    }
+
     /// <summary>Puts the player back in the start-of-run state: Phase 1, starting element, full HP.</summary>
     public void Reset(Vector2 spawnPosition)
     {
         Position = spawnPosition;
         AimDirection = GameConfig.Player.InitialAimDirection;
         Element = GameConfig.Player.StartingElement;
+        InvulnerabilityTimeRemaining = 0f;
+        IgnoresDamage = false;
         Modifiers.Reset();
         SetPhase(PhaseId.Phase1);
     }
