@@ -113,7 +113,7 @@ Power-up	Effect per stack
 Fire rate	+25% attack rate (additive)
 Damage	+25% damage (additive)
 Extra projectile	+1 projectile, fan spread with 10° between shots
-Clone	A clone of the mage stays beside the player and shoots in the opposite direction, at the same time. Extra clones are placed at 90° and 270°; each fires opposite to the player's aim relative to its own slot (keep this simple and configurable)
+Clone	A clone of the mage stays beside the player and shoots in the opposite direction of the player's aim (aim + 180°), at the same time, with the same element, damage and extra-projectile fan. Clone 1 sits at aim + 90°, clone 2 at aim - 90°, clone 3 at aim + 90° at twice the distance, clone 4 at aim - 90° at twice the distance, and so on (configurable)
 Regeneration	+10 HP/s, never above max HP
 
 Type-change power-ups (Arcane / Fire / Lightning): set the player's element immediately. No duration. The element stays until another type-change pickup is collected.

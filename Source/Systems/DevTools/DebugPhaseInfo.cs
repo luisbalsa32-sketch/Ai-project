@@ -1,11 +1,14 @@
 #if DEBUG
 using System;
 using AIGame.Core;
+using AIGame.Core.Enums;
+using AIGame.Entities;
 
 namespace AIGame.Systems.DevTools;
 
 /// <summary>
-/// Debug-only: shows phase, state, time left, intensity, groups, enemies alive and group size in the window title,
+/// Debug-only: shows phase, state, time left, intensity, groups, enemies alive, group size, element, power-up stacks
+/// and pickups on the ground in the window title,
 /// refreshed at most a few times per second. Allocating the title string is accepted in Debug builds only.
 /// </summary>
 public sealed class DebugPhaseInfo
@@ -15,11 +18,21 @@ public sealed class DebugPhaseInfo
     private readonly SpawnDirector _director;
     private readonly EnemyGroupTracker _groups;
     private readonly EnemySystem _enemies;
+    private readonly Player _player;
+    private readonly PowerUpSystem _powerUps;
+    private readonly PickupSystem _pickups;
     private float _timeUntilRefresh;
 
     /// <summary>Creates the reporter.</summary>
     public DebugPhaseInfo(
-        Action<string> setWindowTitle, PhaseManager phases, SpawnDirector director, EnemyGroupTracker groups, EnemySystem enemies)
+        Action<string> setWindowTitle,
+        PhaseManager phases,
+        SpawnDirector director,
+        EnemyGroupTracker groups,
+        EnemySystem enemies,
+        Player player,
+        PowerUpSystem powerUps,
+        PickupSystem pickups)
     {
         ArgumentNullException.ThrowIfNull(setWindowTitle);
         _setWindowTitle = setWindowTitle;
@@ -27,6 +40,9 @@ public sealed class DebugPhaseInfo
         _director = director;
         _groups = groups;
         _enemies = enemies;
+        _player = player;
+        _powerUps = powerUps;
+        _pickups = pickups;
     }
 
     /// <summary>Refreshes the title when the refresh interval has passed.</summary>
@@ -42,8 +58,12 @@ public sealed class DebugPhaseInfo
         _setWindowTitle(
             $"{GameConfig.UI.TitleText} | {_phases.CurrentPhase} {_phases.State} | left {_phases.TimeRemaining:0.0}s | " +
             $"intensity {_phases.CurrentIntensity:0.0} | groups {_groups.ActiveCount} active / {_groups.TrackedCount} tracked | " +
-            $"enemies {_enemies.AliveCount} | group size {_director.CurrentGroupSize}");
+            $"enemies {_enemies.AliveCount} | group size {_director.CurrentGroupSize} | element {_player.Element} | " +
+            $"stacks FR{Stacks(PowerUpType.FireRate)} DMG{Stacks(PowerUpType.Damage)} XP{Stacks(PowerUpType.ExtraProjectile)} " +
+            $"CL{Stacks(PowerUpType.Clone)} RG{Stacks(PowerUpType.Regeneration)} | pickups {_pickups.ActiveCount}");
     }
+
+    private int Stacks(PowerUpType type) => _powerUps.GetStackCount(type);
 
     /// <summary>Makes the next update refresh the title at once (new run).</summary>
     public void Reset() => _timeUntilRefresh = 0f;

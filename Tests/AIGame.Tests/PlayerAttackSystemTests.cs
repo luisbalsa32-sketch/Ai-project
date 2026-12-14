@@ -12,7 +12,7 @@ public class PlayerAttackSystemTests
     {
         var grid = new SpatialHashGrid(64f, 256, 32, 128);
         var projectiles = new ProjectileSystem(new CollisionSystem(grid, 32), GameConfig.Projectiles.PoolCapacity);
-        return (new PlayerAttackSystem(projectiles), projectiles);
+        return (new PlayerAttackSystem(projectiles, new CloneSystem(GameConfig.PowerUps.MaxStacksPerType)), projectiles);
     }
 
     [Theory]

@@ -46,18 +46,31 @@ public static class GameConfig
         public const Keys Quit = Keys.Escape;
 
         /// <summary>Debug builds only: forces Game Over from Playing.</summary>
-        public const Keys DebugForceGameOver = Keys.F1;
+        public const Keys DebugForceGameOver = Keys.F11;
 
         /// <summary>Debug builds only: forces Victory from Playing.</summary>
-        public const Keys DebugForceVictory = Keys.F2;
+        public const Keys DebugForceVictory = Keys.F12;
 
         /// <summary>Returns to the main menu from the pause screen.</summary>
         public const Keys ReturnToMenu = Keys.M;
 
-        /// <summary>Debug builds only: set the player's element (until type-change pickups exist).</summary>
-        public const Keys DebugSetArcane = Keys.D1;
-        public const Keys DebugSetFire = Keys.D2;
-        public const Keys DebugSetLightning = Keys.D3;
+        /// <summary>Debug builds only: add one stack of FireRate / Damage / ExtraProjectile / Clone / Regeneration.</summary>
+        public const Keys DebugAddFireRate = Keys.F1;
+        public const Keys DebugAddDamage = Keys.F2;
+        public const Keys DebugAddExtraProjectile = Keys.F3;
+        public const Keys DebugAddClone = Keys.F4;
+        public const Keys DebugAddRegeneration = Keys.F5;
+
+        /// <summary>Debug builds only: spawn an Arcane / Fire / Lightning type-change pickup at the mouse.</summary>
+        public const Keys DebugSpawnArcanePickup = Keys.F6;
+        public const Keys DebugSpawnFirePickup = Keys.F7;
+        public const Keys DebugSpawnLightningPickup = Keys.F8;
+
+        /// <summary>Debug builds only: spawn a guaranteed drop (70/30 split) at the mouse.</summary>
+        public const Keys DebugSpawnGuaranteedDrop = Keys.F9;
+
+        /// <summary>Debug builds only: toggle a 100% drop chance.</summary>
+        public const Keys DebugToggleAlwaysDrop = Keys.F10;
 
         /// <summary>Debug builds only: spawn an Orc / Demon / Dragon at the mouse with a random element.</summary>
         public const Keys DebugSpawnOrc = Keys.Z;
@@ -337,19 +350,66 @@ public static class GameConfig
 
         public const float RegenerationPerSecondPerStack = 10f;
 
-        /// <summary>Distance between the player and each clone.</summary>
-        public const float CloneOffsetDistance = 18f;
+        public const int ClonesPerStack = 1;
 
         /// <summary>
-        /// Clone slots, in degrees relative to the player's aim direction. The first clone uses the first slot,
-        /// and so on. Each clone fires opposite to the player's aim relative to its own slot.
+        /// Technical safety cap of stacks per power-up type so a very long run cannot hurt performance.
+        /// Not a design limit: at the cap, a new stack replaces the oldest one.
         /// </summary>
-        private static readonly float[] CloneSlotAnglesDegrees = { 180f, 90f, 270f };
+        public const int MaxStacksPerType = 20;
 
-        public static int CloneSlotCount => CloneSlotAnglesDegrees.Length;
+        /// <summary>
+        /// Distance from the player to the first pair of clones. Clone 1 sits at aim + 90°, clone 2 at aim - 90°,
+        /// clone 3 at aim + 90° at twice the distance, clone 4 at aim - 90° at twice the distance, and so on.
+        /// </summary>
+        public const float CloneOffsetDistance = 24f;
 
-        /// <summary>Angle in degrees of the given clone slot.</summary>
-        public static float GetCloneSlotAngleDegrees(int slot) => CloneSlotAnglesDegrees[slot];
+        /// <summary>Angle between the player's aim and a clone's slot side, in degrees.</summary>
+        public const float CloneSideAngleDegrees = 90f;
+
+        /// <summary>Clones fire at the player's aim rotated by this many degrees (opposite direction).</summary>
+        public const float CloneFireAngleDegrees = 180f;
+
+        /// <summary>Clone damage as a fraction of the player's effective damage.</summary>
+        public const float CloneDamageMultiplier = 1.0f;
+
+        /// <summary>Exponential follow speed of clones toward their slots (higher is snappier).</summary>
+        public const float CloneFollowSharpness = 14f;
+
+        /// <summary>Clone placeholder: side in pixels and opacity.</summary>
+        public const int CloneDrawSize = 8;
+        public const float CloneAlpha = 0.55f;
+
+        /// <summary>Placeholder colors per PowerUpType (FireRate, Damage, ExtraProjectile, Clone, Regeneration).</summary>
+        private static readonly Color[] ColorByType =
+        {
+            new(60, 200, 255),
+            new(230, 40, 40),
+            new(60, 220, 90),
+            new(235, 235, 245),
+            new(255, 120, 200),
+        };
+
+        /// <summary>Placeholder color of a power-up type.</summary>
+        public static Color GetColor(PowerUpType type) => ColorByType[(int)type];
+
+        public const int TypeCount = 5;
+
+        /// <summary>Temporary power-up panel (bottom-left, screen space) until the real HUD exists.</summary>
+        public const int PanelX = 8;
+        public const int PanelBottomMargin = 8;
+        public const int PanelRowHeight = 10;
+        public const int PanelIconSize = 7;
+        public const int PanelPipSize = 2;
+        public const int PanelPipGap = 1;
+
+        /// <summary>Gap between the icon and the pips, and between the pips and the timer bar.</summary>
+        public const int PanelGap = 4;
+
+        public const int PanelTimerBarWidth = 40;
+        public const int PanelTimerBarHeight = 2;
+        public static readonly Color PanelTimerBackColor = new(30, 30, 40);
+        public static readonly Color PanelTimerFillColor = new(230, 230, 240);
     }
 
     /// <summary>Enemy group spawning for the normal phases.</summary>
@@ -383,18 +443,35 @@ public static class GameConfig
     public static class Pickups
     {
         public const float Lifetime = 15f;
+
+        /// <summary>Within this distance (centre to centre) the pickup moves toward the player.</summary>
         public const float MagnetRadius = 48f;
         public const float MagnetSpeed = 200f;
+
+        /// <summary>Collected when the pickup circle overlaps the player circle.</summary>
         public const float ColliderRadius = 5f;
 
-        /// <summary>Share of successful drops that are timed power-ups (14% per type, 5 types).</summary>
-        public const float TimedPowerUpShare = 0.70f;
+        /// <summary>Pickups blink during the last seconds of their lifetime.</summary>
+        public const float BlinkWarningTime = 3f;
+        public const float BlinkInterval = 0.12f;
 
-        /// <summary>Share of successful drops that are element changes (10% per element, 3 elements).</summary>
-        public const float ElementChangeShare = 0.30f;
+        /// <summary>Pickups on the ground at once; when full, the oldest one is recycled.</summary>
+        public const int MaxPickups = 64;
 
-        public const float ChancePerPowerUpType = 0.14f;
-        public const float ChancePerElement = 0.10f;
+        /// <summary>Drop split weights, out of <see cref="DropWeightTotal"/>: 14 per power-up type (70) and 10 per element (30).</summary>
+        public const int WeightPerPowerUpType = 14;
+        public const int WeightPerElement = 10;
+        public const int DropWeightTotal = 100;
+
+        /// <summary>Timed power-up pickup: colored square with a white border.</summary>
+        public const int PowerUpDrawSize = 8;
+        public const int PowerUpBorder = 1;
+        public static readonly Color PowerUpBorderColor = Color.White;
+
+        /// <summary>Type-change pickup: diamond in the element color with a black centre.</summary>
+        public const int ElementDrawSize = 9;
+        public const int ElementCenterSize = 3;
+        public static readonly Color ElementCenterColor = Color.Black;
     }
 
     /// <summary>Broad-phase spatial hash grid, rebuilt every frame.</summary>
@@ -419,7 +496,8 @@ public static class GameConfig
     /// <summary>Projectile pooling and drawing.</summary>
     public static class Projectiles
     {
-        public const int PoolCapacity = 256;
+        /// <summary>Player and clone projectiles in flight. Large stacks of ExtraProjectile and Clone need room; shots past it are skipped.</summary>
+        public const int PoolCapacity = 1024;
 
         /// <summary>Side of the placeholder square drawn for a projectile.</summary>
         public const int DrawSize = 4;
@@ -503,5 +581,9 @@ public static class GameConfig
         public static readonly Color PlayerHpBarBorderColor = new(230, 230, 240);
         public static readonly Color PlayerHpBarBackColor = new(40, 16, 20);
         public static readonly Color PlayerHpBarFillColor = new(80, 220, 90);
+
+        /// <summary>Square in the player's element color, right of the HP bar.</summary>
+        public const int ElementIndicatorSize = 8;
+        public const int ElementIndicatorGap = 4;
     }
 }

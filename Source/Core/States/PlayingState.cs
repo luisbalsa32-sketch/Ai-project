@@ -13,7 +13,7 @@ using AIGame.Systems.DevTools;
 
 namespace AIGame.Core.States;
 
-/// <summary>The run itself: movement, camera, aiming, auto-fire, enemies, projectiles and collisions.</summary>
+/// <summary>The run itself: movement, camera, aiming, auto-fire, enemies, power-ups, pickups, projectiles and collisions.</summary>
 public sealed class PlayingState : IGameState
 {
     private readonly GameStateMachine _stateMachine;
@@ -32,6 +32,7 @@ public sealed class PlayingState : IGameState
 
     private readonly CollisionSystem _collision;
     private readonly ProjectileSystem _projectiles;
+    private readonly CloneSystem _clones = new(GameConfig.PowerUps.MaxStacksPerType);
     private readonly PlayerAttackSystem _playerAttack;
     private readonly EnemySystem _enemies = new(GameConfig.MaxEnemies);
     private readonly EnemyProjectileSystem _enemyProjectiles;
@@ -39,17 +40,25 @@ public sealed class PlayingState : IGameState
     private readonly PhaseManager _phases;
     private readonly EnemyGroupTracker _groups;
     private readonly SpawnDirector _spawnDirector;
+    private readonly PowerUpSystem _powerUps;
+    private readonly PickupSystem _pickups;
+    private readonly DropSystem _drops;
 
     private readonly WorldGridRenderer _gridRenderer;
     private readonly PlayerRenderer _playerRenderer;
+    private readonly CloneRenderer _cloneRenderer;
+    private readonly PickupRenderer _pickupRenderer;
     private readonly ProjectileRenderer _projectileRenderer;
     private readonly EnemyRenderer _enemyRenderer;
     private readonly EnemyProjectileRenderer _enemyProjectileRenderer;
     private readonly CrosshairRenderer _crosshairRenderer;
     private readonly PlayerHealthBarRenderer _healthBarRenderer;
+    private readonly ElementIndicatorRenderer _elementIndicatorRenderer;
+    private readonly PowerUpPanelRenderer _powerUpPanelRenderer;
 
 #if DEBUG
     private readonly DebugEnemySpawner _debugSpawner;
+    private readonly DebugPowerUpTools _debugPowerUps;
     private readonly DebugPhaseInfo _debugPhaseInfo;
     private readonly PhaseProgressBarRenderer _phaseBarRenderer;
 #endif
@@ -57,8 +66,8 @@ public sealed class PlayingState : IGameState
     private Vector2 _mouseWorld;
 
     /// <summary>Creates the playing state and its run objects. They are reset, not recreated, by <see cref="StartNewRun"/>.</summary>
-    /// <param name="random">Shared seedable RNG (spawning and enemy elements, later drops).</param>
-    /// <param name="setWindowTitle">Debug builds use it to show phase info in the window title.</param>
+    /// <param name="random">Shared seedable RNG (spawning, enemy elements and drops).</param>
+    /// <param name="setWindowTitle">Debug builds use it to show run info in the window title.</param>
     public PlayingState(
         GameStateMachine stateMachine,
         InputManager input,
@@ -74,26 +83,37 @@ public sealed class PlayingState : IGameState
         _input = input;
         _virtualRenderer = virtualRenderer;
 
+        // Systems are created once; StartNewRun resets them. Their event subscriptions therefore live as long as
+        // this state, and no enemy can die (so nothing can drop) while another state is active.
         _collision = new CollisionSystem(_collisionGrid, GameConfig.Collision.MaxCandidatesPerQuery);
         _projectiles = new ProjectileSystem(_collision, GameConfig.Projectiles.PoolCapacity);
-        _playerAttack = new PlayerAttackSystem(_projectiles);
+        _playerAttack = new PlayerAttackSystem(_projectiles, _clones);
         _enemyProjectiles = new EnemyProjectileSystem(_collision, GameConfig.Enemies.ProjectilePoolCapacity);
         _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
         _phases = new PhaseManager(_player);
         _groups = new EnemyGroupTracker(_enemies, GameConfig.Spawning.MaxTrackedGroups);
         _spawnDirector = new SpawnDirector(_phases, _enemies, _groups, random);
+        _powerUps = new PowerUpSystem(_player, _phases);
+        _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
+        _drops = new DropSystem(_enemies, _phases, _pickups, random);
 
         _gridRenderer = new WorldGridRenderer(textures.Pixel);
         _playerRenderer = new PlayerRenderer(textures.Pixel);
+        _cloneRenderer = new CloneRenderer(textures.Pixel);
+        _pickupRenderer = new PickupRenderer(textures.Pixel);
         _projectileRenderer = new ProjectileRenderer(textures.Pixel);
         _enemyRenderer = new EnemyRenderer(textures.Pixel);
         _enemyProjectileRenderer = new EnemyProjectileRenderer(textures.Pixel);
         _crosshairRenderer = new CrosshairRenderer(textures.Pixel);
         _healthBarRenderer = new PlayerHealthBarRenderer(textures.Pixel);
+        _elementIndicatorRenderer = new ElementIndicatorRenderer(textures.Pixel);
+        _powerUpPanelRenderer = new PowerUpPanelRenderer(textures.Pixel);
 
 #if DEBUG
         _debugSpawner = new DebugEnemySpawner(_enemies, random);
-        _debugPhaseInfo = new DebugPhaseInfo(setWindowTitle, _phases, _spawnDirector, _groups, _enemies);
+        _debugPowerUps = new DebugPowerUpTools(_powerUps, _pickups, _drops);
+        _debugPhaseInfo = new DebugPhaseInfo(
+            setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups);
         _phaseBarRenderer = new PhaseProgressBarRenderer(textures.Pixel);
 #endif
 
@@ -103,8 +123,9 @@ public sealed class PlayingState : IGameState
     public GameState Id => GameState.Playing;
 
     /// <summary>
-    /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, groups, enemies and
-    /// both kinds of projectiles. Called before entering from the main menu or on restart, but not when resuming from pause.
+    /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, groups, enemies,
+    /// power-ups, clones, pickups, drops and both kinds of projectiles. Called before entering from the main menu or
+    /// on restart, but not when resuming from pause.
     /// </summary>
     public void StartNewRun()
     {
@@ -117,6 +138,10 @@ public sealed class PlayingState : IGameState
         _groups.Reset();
         _phases.Reset();
         _spawnDirector.Reset();
+        _powerUps.Reset();
+        _clones.Reset();
+        _pickups.Clear();
+        _drops.Reset();
         _playerAttack.Reset();
         _collisionGrid.Clear();
 #if DEBUG
@@ -160,6 +185,7 @@ public sealed class PlayingState : IGameState
 
 #if DEBUG
         _debugSpawner.Update(_input, _player, _mouseWorld);
+        _debugPowerUps.Update(_input, _mouseWorld);
 #endif
 
         _phases.Update(deltaTime, _enemies.AliveCount);
@@ -171,9 +197,12 @@ public sealed class PlayingState : IGameState
         _collision.SeparateEnemies(_enemies, deltaTime);
         RebuildCollisionGrid();
 
+        _powerUps.Update(deltaTime);
+        _clones.Update(_player, deltaTime);
         _playerAttack.Update(_player, deltaTime);
         _projectiles.Update(deltaTime);
         _enemyProjectiles.Update(_player, deltaTime);
+        _pickups.Update(_player, deltaTime);
 
         // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
         _enemies.RemoveDead();
@@ -194,7 +223,9 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.Transform);
         _gridRenderer.Draw(spriteBatch, visibleWorld);
+        _pickupRenderer.Draw(spriteBatch, _pickups, visibleWorld);
         _enemyRenderer.Draw(spriteBatch, _enemies, visibleWorld);
+        _cloneRenderer.Draw(spriteBatch, _clones, _player, visibleWorld);
         _playerRenderer.Draw(spriteBatch, _player);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
@@ -203,6 +234,8 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _healthBarRenderer.Draw(spriteBatch, _player);
+        _elementIndicatorRenderer.Draw(spriteBatch, _player);
+        _powerUpPanelRenderer.Draw(spriteBatch, _powerUps);
 #if DEBUG
         _phaseBarRenderer.Draw(spriteBatch, _phases);
 #endif
@@ -239,20 +272,6 @@ public sealed class PlayingState : IGameState
         if (_input.IsKeyPressed(GameConfig.Controls.DebugKillAllEnemies))
         {
             _enemies.KillAll();
-        }
-
-        // TODO: remove the 1/2/3 element keys when the type-change pickups are implemented.
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugSetArcane))
-        {
-            _player.Element = Element.Arcane;
-        }
-        else if (_input.IsKeyPressed(GameConfig.Controls.DebugSetFire))
-        {
-            _player.Element = Element.Fire;
-        }
-        else if (_input.IsKeyPressed(GameConfig.Controls.DebugSetLightning))
-        {
-            _player.Element = Element.Lightning;
         }
 
         return false;

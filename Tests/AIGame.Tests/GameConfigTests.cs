@@ -56,10 +56,12 @@ public class GameConfigTests
         int powerUpTypes = Enum.GetValues<PowerUpType>().Length;
         int elements = Enum.GetValues<Element>().Length;
 
-        Assert.Equal(1f, GameConfig.Pickups.TimedPowerUpShare + GameConfig.Pickups.ElementChangeShare, Tolerance);
-        Assert.Equal(GameConfig.Pickups.TimedPowerUpShare, GameConfig.Pickups.ChancePerPowerUpType * powerUpTypes, Tolerance);
-        Assert.Equal(GameConfig.Pickups.ElementChangeShare, GameConfig.Pickups.ChancePerElement * elements, Tolerance);
+        // 70% timed power-ups (14% each) + 30% type-changes (10% each) = 100.
+        Assert.Equal(70, GameConfig.Pickups.WeightPerPowerUpType * powerUpTypes);
+        Assert.Equal(30, GameConfig.Pickups.WeightPerElement * elements);
+        Assert.Equal(GameConfig.Pickups.DropWeightTotal, (GameConfig.Pickups.WeightPerPowerUpType * powerUpTypes) + (GameConfig.Pickups.WeightPerElement * elements));
         Assert.Equal(GameConfig.Elements.Count, elements);
+        Assert.Equal(GameConfig.PowerUps.TypeCount, powerUpTypes);
     }
 
     [Fact]

@@ -73,6 +73,17 @@ public sealed class Player
         return true;
     }
 
+    /// <summary>Restores HP, never above max HP. Does nothing when dead.</summary>
+    public void Heal(float amount)
+    {
+        if (amount <= 0f || !IsAlive)
+        {
+            return;
+        }
+
+        Hp = MathF.Min(MaxHp, Hp + amount);
+    }
+
     /// <summary>Advances the invulnerability window.</summary>
     public void UpdateTimers(float deltaTime)
     {
