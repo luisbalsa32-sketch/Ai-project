@@ -69,6 +69,12 @@ public static class GameConfig
 
         /// <summary>Debug builds only: toggle player invulnerability (god mode).</summary>
         public const Keys DebugToggleGodMode = Keys.B;
+
+        /// <summary>Debug builds only: end the current phase's timer now (go to WaitingForClear).</summary>
+        public const Keys DebugSkipPhase = Keys.N;
+
+        /// <summary>Debug builds only: kill every enemy through the normal death path.</summary>
+        public const Keys DebugKillAllEnemies = Keys.K;
     }
 
     /// <summary>Random number generation. One seedable Random is created at startup and injected.</summary>
@@ -127,6 +133,9 @@ public static class GameConfig
     /// <summary>Regular enemies. Elemental variants share these stats.</summary>
     public static class Enemies
     {
+        /// <summary>Number of regular enemy types (values of EnemyType).</summary>
+        public const int TypeCount = 3;
+
         public const float ProjectileSpeed = 220f;
 
         /// <summary>How far an enemy projectile travels before it disappears.</summary>
@@ -244,11 +253,45 @@ public static class GameConfig
         /// <summary>Length of each normal phase. Starts when the previous phase's field is cleared.</summary>
         public const float NormalPhaseDuration = 120f;
 
-        // Indexed by PhaseId.
-        private static readonly float[] IntensityByPhase = { 0.4f, 0.6f, 0.8f, 1.0f };
+        /// <summary>The boss phase has no timer; it ends when Lethora and her summons are dead.</summary>
+        public const float UntimedDuration = 0f;
 
-        /// <summary>Enemy intensity of the phase, used to size spawn groups.</summary>
-        public static float GetIntensity(PhaseId phase) => IntensityByPhase[(int)phase];
+        /// <summary>Spawn weights of a phase are whole percentages and must add up to this.</summary>
+        public const int SpawnWeightTotal = 100;
+
+        /// <summary>
+        /// Debug builds only: when set, every timed phase lasts this many seconds instead of its configured duration.
+        /// Ignored in Release.
+        /// </summary>
+        public static readonly float? DebugPhaseDurationOverride = null;
+
+        // Indexed by PhaseId.
+        private static readonly PhaseDefinition[] DefinitionByPhase =
+        {
+            new(Duration: NormalPhaseDuration, Intensity: 0.4f, OrcWeight: 85, DemonWeight: 15, DragonWeight: 0,
+                DropChance: 0.20f, GroupInterval: Spawning.GroupInterval),
+            new(Duration: NormalPhaseDuration, Intensity: 0.6f, OrcWeight: 50, DemonWeight: 40, DragonWeight: 10,
+                DropChance: 0.30f, GroupInterval: Spawning.GroupInterval),
+            new(Duration: NormalPhaseDuration, Intensity: 0.8f, OrcWeight: 20, DemonWeight: 50, DragonWeight: 30,
+                DropChance: 0.40f, GroupInterval: Spawning.GroupInterval),
+            new(Duration: UntimedDuration, Intensity: 1.0f, OrcWeight: 20, DemonWeight: 50, DragonWeight: 30,
+                DropChance: 0.40f, GroupInterval: Spawning.GroupInterval),
+        };
+
+        /// <summary>Duration, intensity, spawn weights, drop chance and group interval of the phase.</summary>
+        public static PhaseDefinition GetDefinition(PhaseId phase) => DefinitionByPhase[(int)phase];
+
+        /// <summary>Debug builds only: asserts that every phase's spawn weights add up to <see cref="SpawnWeightTotal"/>.</summary>
+        [System.Diagnostics.Conditional("DEBUG")]
+        public static void ValidateDefinitions()
+        {
+            for (int i = 0; i < DefinitionByPhase.Length; i++)
+            {
+                System.Diagnostics.Debug.Assert(
+                    DefinitionByPhase[i].TotalSpawnWeight == SpawnWeightTotal,
+                    $"Spawn weights of {(PhaseId)i} must add up to {SpawnWeightTotal}.");
+            }
+        }
     }
 
     /// <summary>Element multiplier table and placeholder colors.</summary>
@@ -325,21 +368,15 @@ public static class GameConfig
         /// <summary>Radius of the cluster a group spawns in.</summary>
         public const float GroupClusterRadius = 40f;
 
-        // Indexed by PhaseId.
-        private static readonly PhaseSpawnTable[] TableByPhase =
-        {
-            new(OrcChance: 0.85f, DemonChance: 0.15f, DragonChance: 0.00f, DropChance: 0.20f),
-            new(OrcChance: 0.50f, DemonChance: 0.40f, DragonChance: 0.10f, DropChance: 0.30f),
-            new(OrcChance: 0.20f, DemonChance: 0.50f, DragonChance: 0.30f, DropChance: 0.40f),
-            new(OrcChance: 0.20f, DemonChance: 0.50f, DragonChance: 0.30f, DropChance: 0.40f),
-        };
+        /// <summary>Most groups tracked at once. Every tracked group has a living member, so the enemy cap bounds it.</summary>
+        public const int MaxTrackedGroups = MaxEnemies;
 
-        /// <summary>Spawn probabilities and drop chance of the phase.</summary>
-        public static PhaseSpawnTable GetTable(PhaseId phase) => TableByPhase[(int)phase];
+        /// <summary>GroupId of enemies that belong to no group (debug spawns).</summary>
+        public const int NoGroup = -1;
 
-        /// <summary>round(BaseGroupSize * intensity): 5 / 7 / 10 / 12.</summary>
-        public static int GetGroupSize(PhaseId phase) =>
-            (int)MathF.Round(BaseGroupSize * Phases.GetIntensity(phase), MidpointRounding.AwayFromZero);
+        /// <summary>round(BaseGroupSize * intensity), halves rounded up: 5 / 7 / 10 / 12 for 0.4 / 0.6 / 0.8 / 1.0.</summary>
+        public static int GetGroupSize(float intensity) =>
+            (int)MathF.Round(BaseGroupSize * intensity, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Items dropped by enemies.</summary>
@@ -393,6 +430,24 @@ public static class GameConfig
     {
         public const int OrcRingCount = 10;
         public const float OrcRingRadius = 200f;
+    }
+
+    /// <summary>Debug-build phase info (window title and progress bar). Unused in Release.</summary>
+    public static class DebugPhaseInfo
+    {
+        /// <summary>Seconds between window title refreshes (at most 4 per second).</summary>
+        public const float TitleRefreshInterval = 0.25f;
+
+        public const int ProgressBarWidth = 160;
+        public const int ProgressBarHeight = 2;
+
+        /// <summary>Distance from the top of the virtual screen.</summary>
+        public const int ProgressBarTop = 2;
+
+        public static readonly Color ProgressBarBackColor = new(20, 20, 28);
+        public static readonly Color ProgressBarRunningColor = new(120, 200, 255);
+        public static readonly Color ProgressBarWaitingColor = new(255, 90, 60);
+        public static readonly Color ProgressBarBossColor = new(200, 60, 220);
     }
 
     /// <summary>Camera behaviour and background grid.</summary>

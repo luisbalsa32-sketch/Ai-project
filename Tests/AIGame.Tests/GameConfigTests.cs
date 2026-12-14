@@ -14,17 +14,40 @@ public class GameConfigTests
     [InlineData(PhaseId.Boss, 12)]
     public void GroupSize_MatchesDesign(PhaseId phase, int expected)
     {
-        Assert.Equal(expected, GameConfig.Spawning.GetGroupSize(phase));
+        Assert.Equal(expected, GameConfig.Spawning.GetGroupSize(GameConfig.Phases.GetDefinition(phase).Intensity));
     }
 
     [Fact]
-    public void SpawnChances_SumToOneInEveryPhase()
+    public void SpawnWeights_SumToOneHundredInEveryPhase()
     {
         foreach (PhaseId phase in Enum.GetValues<PhaseId>())
         {
-            PhaseSpawnTable table = GameConfig.Spawning.GetTable(phase);
-            Assert.Equal(1f, table.OrcChance + table.DemonChance + table.DragonChance, Tolerance);
+            Assert.Equal(GameConfig.Phases.SpawnWeightTotal, GameConfig.Phases.GetDefinition(phase).TotalSpawnWeight);
         }
+    }
+
+    [Theory]
+    [InlineData(PhaseId.Phase1, 0.4f, 85, 15, 0, 0.20f)]
+    [InlineData(PhaseId.Phase2, 0.6f, 50, 40, 10, 0.30f)]
+    [InlineData(PhaseId.Phase3, 0.8f, 20, 50, 30, 0.40f)]
+    [InlineData(PhaseId.Boss, 1.0f, 20, 50, 30, 0.40f)]
+    public void PhaseDefinitions_MatchDesign(PhaseId phase, float intensity, int orc, int demon, int dragon, float drop)
+    {
+        PhaseDefinition definition = GameConfig.Phases.GetDefinition(phase);
+
+        Assert.Equal(intensity, definition.Intensity, Tolerance);
+        Assert.Equal(orc, definition.OrcWeight);
+        Assert.Equal(demon, definition.DemonWeight);
+        Assert.Equal(dragon, definition.DragonWeight);
+        Assert.Equal(drop, definition.DropChance, Tolerance);
+        Assert.Equal(GameConfig.Spawning.GroupInterval, definition.GroupInterval);
+        Assert.Equal(phase != PhaseId.Boss, definition.IsTimed);
+    }
+
+    [Fact]
+    public void EnemyTypeCount_MatchesEnum()
+    {
+        Assert.Equal(GameConfig.Enemies.TypeCount, Enum.GetValues<EnemyType>().Length);
     }
 
     [Fact]

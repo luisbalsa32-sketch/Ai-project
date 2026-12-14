@@ -7,6 +7,7 @@ using AIGame.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 #if DEBUG
+using AIGame.Rendering.DevTools;
 using AIGame.Systems.DevTools;
 #endif
 
@@ -35,6 +36,9 @@ public sealed class PlayingState : IGameState
     private readonly EnemySystem _enemies = new(GameConfig.MaxEnemies);
     private readonly EnemyProjectileSystem _enemyProjectiles;
     private readonly EnemyAttackContext _enemyAttacks;
+    private readonly PhaseManager _phases;
+    private readonly EnemyGroupTracker _groups;
+    private readonly SpawnDirector _spawnDirector;
 
     private readonly WorldGridRenderer _gridRenderer;
     private readonly PlayerRenderer _playerRenderer;
@@ -46,20 +50,25 @@ public sealed class PlayingState : IGameState
 
 #if DEBUG
     private readonly DebugEnemySpawner _debugSpawner;
+    private readonly DebugPhaseInfo _debugPhaseInfo;
+    private readonly PhaseProgressBarRenderer _phaseBarRenderer;
 #endif
 
     private Vector2 _mouseWorld;
 
     /// <summary>Creates the playing state and its run objects. They are reset, not recreated, by <see cref="StartNewRun"/>.</summary>
-    /// <param name="random">Shared seedable RNG (enemy elements, and later spawning and drops).</param>
+    /// <param name="random">Shared seedable RNG (spawning and enemy elements, later drops).</param>
+    /// <param name="setWindowTitle">Debug builds use it to show phase info in the window title.</param>
     public PlayingState(
         GameStateMachine stateMachine,
         InputManager input,
         PlaceholderTextures textures,
         VirtualResolutionRenderer virtualRenderer,
-        Random random)
+        Random random,
+        Action<string> setWindowTitle)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(setWindowTitle);
 
         _stateMachine = stateMachine;
         _input = input;
@@ -70,6 +79,9 @@ public sealed class PlayingState : IGameState
         _playerAttack = new PlayerAttackSystem(_projectiles);
         _enemyProjectiles = new EnemyProjectileSystem(_collision, GameConfig.Enemies.ProjectilePoolCapacity);
         _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
+        _phases = new PhaseManager(_player);
+        _groups = new EnemyGroupTracker(_enemies, GameConfig.Spawning.MaxTrackedGroups);
+        _spawnDirector = new SpawnDirector(_phases, _enemies, _groups, random);
 
         _gridRenderer = new WorldGridRenderer(textures.Pixel);
         _playerRenderer = new PlayerRenderer(textures.Pixel);
@@ -81,6 +93,8 @@ public sealed class PlayingState : IGameState
 
 #if DEBUG
         _debugSpawner = new DebugEnemySpawner(_enemies, random);
+        _debugPhaseInfo = new DebugPhaseInfo(setWindowTitle, _phases, _spawnDirector, _groups, _enemies);
+        _phaseBarRenderer = new PhaseProgressBarRenderer(textures.Pixel);
 #endif
 
         StartNewRun();
@@ -89,8 +103,8 @@ public sealed class PlayingState : IGameState
     public GameState Id => GameState.Playing;
 
     /// <summary>
-    /// Resets every run object for a fresh run: player, camera, cooldown, enemies and both kinds of projectiles.
-    /// Called before entering from the main menu or on restart, but not when resuming from pause.
+    /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, groups, enemies and
+    /// both kinds of projectiles. Called before entering from the main menu or on restart, but not when resuming from pause.
     /// </summary>
     public void StartNewRun()
     {
@@ -100,8 +114,14 @@ public sealed class PlayingState : IGameState
         _projectiles.Clear();
         _enemyProjectiles.Clear();
         _enemies.Clear();
+        _groups.Reset();
+        _phases.Reset();
+        _spawnDirector.Reset();
         _playerAttack.Reset();
         _collisionGrid.Clear();
+#if DEBUG
+        _debugPhaseInfo.Reset();
+#endif
     }
 
     public void Enter()
@@ -142,6 +162,8 @@ public sealed class PlayingState : IGameState
         _debugSpawner.Update(_input, _player, _mouseWorld);
 #endif
 
+        _phases.Update(deltaTime, _enemies.AliveCount);
+        _spawnDirector.Update(deltaTime, _camera.VisibleWorldBounds);
         _enemies.Update(_player, _enemyAttacks, deltaTime);
 
         // Separation needs neighbours at their new positions; projectiles need the separated positions.
@@ -155,6 +177,10 @@ public sealed class PlayingState : IGameState
 
         // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
         _enemies.RemoveDead();
+
+#if DEBUG
+        _debugPhaseInfo.Update(deltaTime);
+#endif
 
         if (!_player.IsAlive)
         {
@@ -177,6 +203,9 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _healthBarRenderer.Draw(spriteBatch, _player);
+#if DEBUG
+        _phaseBarRenderer.Draw(spriteBatch, _phases);
+#endif
         spriteBatch.End();
     }
 
@@ -200,6 +229,16 @@ public sealed class PlayingState : IGameState
         {
             _stateMachine.ChangeState(GameState.Victory);
             return true;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugSkipPhase))
+        {
+            _phases.SkipToWaitingForClear();
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugKillAllEnemies))
+        {
+            _enemies.KillAll();
         }
 
         // TODO: remove the 1/2/3 element keys when the type-change pickups are implemented.

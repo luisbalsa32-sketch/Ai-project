@@ -43,14 +43,20 @@ public sealed class EnemySystem
     /// <summary>Enemies in the active list, including ones that died this frame and are not removed yet.</summary>
     public int ActiveCount => _activeCount;
 
+    /// <summary>Living enemies (debug spawns included). Drops the moment an enemy dies.</summary>
+    public int AliveCount { get; private set; }
+
     /// <summary>Maximum number of enemies at once.</summary>
     public int Capacity => _pool.Capacity;
+
+    /// <summary>How many more enemies can be spawned right now without exceeding the cap.</summary>
+    public int AvailableSlots => _pool.AvailableCount;
 
     /// <summary>Active enemy at <paramref name="index"/> (0..ActiveCount-1).</summary>
     public Enemy GetActive(int index) => _active[index]!;
 
     /// <summary>Spawns an enemy. Returns null (and spawns nothing) when the enemy cap is reached.</summary>
-    public Enemy? Spawn(EnemyType type, Element element, Vector2 position, int groupId = -1)
+    public Enemy? Spawn(EnemyType type, Element element, Vector2 position, int groupId = GameConfig.Spawning.NoGroup)
     {
         Enemy? enemy = _pool.Get();
         if (enemy is null)
@@ -61,7 +67,21 @@ public sealed class EnemySystem
         enemy.Spawn(type, element, position, GameConfig.Enemies.GetStats(type), groupId);
         _active[_activeCount] = enemy;
         _activeCount++;
+        AliveCount++;
         return enemy;
+    }
+
+    /// <summary>Kills every living enemy through the normal death path, so death events fire (debug tool).</summary>
+    public void KillAll()
+    {
+        for (int i = 0; i < _activeCount; i++)
+        {
+            Enemy enemy = _active[i]!;
+            if (enemy.IsAlive)
+            {
+                enemy.TakeDamage(enemy.Hp);
+            }
+        }
     }
 
     /// <summary>Runs the timers and the AI of every living enemy.</summary>
@@ -118,10 +138,15 @@ public sealed class EnemySystem
         {
             RemoveAt(i);
         }
+
+        AliveCount = 0;
     }
 
-    private void HandleKilled(Enemy enemy) =>
+    private void HandleKilled(Enemy enemy)
+    {
+        AliveCount--;
         OnEnemyDied?.Invoke(new EnemyDiedArgs(enemy.Type, enemy.Element, enemy.Position, enemy.GroupId));
+    }
 
     private void RemoveAt(int index)
     {
