@@ -9,16 +9,49 @@ namespace AIGame.Tests;
 public class EnemySystemTests
 {
     [Fact]
-    public void Spawn_FailsGracefully_AtTheEnemyCap()
+    public void Spawn_FailsGracefully_AtTheEnemyCap_AndLethoraStillFits()
     {
         var enemies = new EnemySystem(GameConfig.MaxEnemies);
-        for (int i = 0; i < GameConfig.MaxEnemies; i++)
+        int regularCap = GameConfig.MaxEnemies - GameConfig.Enemies.ReservedBossSlots;
+        for (int i = 0; i < regularCap; i++)
         {
             Assert.NotNull(enemies.Spawn(EnemyType.Orc, Element.Arcane, new Vector2(i, 0f)));
         }
 
+        Assert.Equal(0, enemies.AvailableSlots);
         Assert.Null(enemies.Spawn(EnemyType.Dragon, Element.Fire, Vector2.Zero));
+
+        Enemy? boss = enemies.SpawnBoss(Vector2.Zero);
+        Assert.NotNull(boss);
+        Assert.Equal(EnemyType.Lethora, boss.Type);
+        Assert.Equal(GameConfig.Boss.Element, boss.Element);
         Assert.Equal(GameConfig.MaxEnemies, enemies.ActiveCount);
+        Assert.Null(enemies.SpawnBoss(Vector2.Zero));
+    }
+
+    [Fact]
+    public void Lethora_UsesBossStats_AndCannotBeSpawnedAsARegularEnemy()
+    {
+        var enemies = new EnemySystem(4);
+
+        Enemy boss = enemies.SpawnBoss(Vector2.Zero)!;
+
+        Assert.Equal(GameConfig.Boss.Stats, boss.Stats);
+        Assert.Equal(7000f, boss.MaxHp);
+        Assert.Throws<ArgumentException>(() => enemies.Spawn(EnemyType.Lethora, Element.Arcane, Vector2.Zero));
+    }
+
+    [Fact]
+    public void KillAll_CanSpareLethora()
+    {
+        var enemies = new EnemySystem(8);
+        Enemy boss = enemies.SpawnBoss(Vector2.Zero)!;
+        enemies.Spawn(EnemyType.Orc, Element.Fire, Vector2.One);
+
+        enemies.KillAll(includeBoss: false);
+
+        Assert.True(boss.IsAlive);
+        Assert.Equal(1, enemies.AliveCount);
     }
 
     [Fact]
@@ -63,16 +96,19 @@ public class EnemySystemTests
     public void Clear_ReturnsEveryEnemy_SoTheFullCapCanSpawnAgain()
     {
         var enemies = new EnemySystem(10);
-        for (int i = 0; i < 10; i++)
+        int regularCap = 10 - GameConfig.Enemies.ReservedBossSlots;
+        for (int i = 0; i < regularCap; i++)
         {
             enemies.Spawn(EnemyType.Orc, Element.Arcane, Vector2.Zero);
         }
 
+        enemies.SpawnBoss(Vector2.Zero);
         enemies.GetActive(0).TakeDamage(1000f);
         enemies.Clear();
 
         Assert.Equal(0, enemies.ActiveCount);
-        for (int i = 0; i < 10; i++)
+        Assert.Equal(regularCap, enemies.AvailableSlots);
+        for (int i = 0; i < regularCap; i++)
         {
             Enemy enemy = enemies.Spawn(EnemyType.Dragon, Element.Fire, Vector2.Zero)!;
             Assert.True(enemy.IsAlive);

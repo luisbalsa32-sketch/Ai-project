@@ -10,7 +10,8 @@ namespace AIGame.Rendering;
 
 /// <summary>
 /// Draws living enemies as element-colored squares sized per type, with a type marker (Orc plain, Demon centre dot,
-/// Dragon inner frame), a white hit flash and a small HP bar. Enemies outside the view are skipped.
+/// Dragon inner frame, Lethora large with a darker inner square and a crown), a white hit flash and a small HP bar
+/// (not for Lethora, whose HP is on the boss bar). Enemies outside the view are skipped.
 /// </summary>
 public sealed class EnemyRenderer
 {
@@ -41,8 +42,13 @@ public sealed class EnemyRenderer
         int x = (int)MathF.Round(enemy.Position.X) - (size / 2);
         int y = (int)MathF.Round(enemy.Position.Y) - (size / 2);
         var body = new Rectangle(x, y, size, size);
-        int barTop = y - GameConfig.Enemies.HpBarGap - GameConfig.Enemies.HpBarHeight;
-        var drawnArea = new Rectangle(x, barTop, size, body.Bottom - barTop);
+        bool isBoss = enemy.Type == EnemyType.Lethora;
+
+        // Lethora wears a crown instead of the small HP bar; her HP is on the screen-space boss bar.
+        int top = isBoss
+            ? y - GameConfig.Boss.CrownBaseHeight - GameConfig.Boss.CrownSpikeHeight
+            : y - GameConfig.Enemies.HpBarGap - GameConfig.Enemies.HpBarHeight;
+        var drawnArea = new Rectangle(x, top, size, body.Bottom - top);
         if (!visibleWorld.Intersects(drawnArea))
         {
             return;
@@ -57,7 +63,30 @@ public sealed class EnemyRenderer
             DrawTypeMarker(spriteBatch, enemy.Type, body);
         }
 
-        DrawHpBar(spriteBatch, enemy, x, barTop, size);
+        if (isBoss)
+        {
+            DrawCrown(spriteBatch, body);
+        }
+        else
+        {
+            DrawHpBar(spriteBatch, enemy, x, top, size);
+        }
+    }
+
+    // A base band on top of the body with three spikes: left, centre and right.
+    private void DrawCrown(SpriteBatch spriteBatch, Rectangle body)
+    {
+        int baseHeight = GameConfig.Boss.CrownBaseHeight;
+        int spikeWidth = GameConfig.Boss.CrownSpikeWidth;
+        int spikeHeight = GameConfig.Boss.CrownSpikeHeight;
+        Color color = GameConfig.Boss.CrownColor;
+        int baseY = body.Y - baseHeight;
+        int spikeY = baseY - spikeHeight;
+
+        spriteBatch.Draw(_pixel, new Rectangle(body.X, baseY, body.Width, baseHeight), color);
+        spriteBatch.Draw(_pixel, new Rectangle(body.X, spikeY, spikeWidth, spikeHeight), color);
+        spriteBatch.Draw(_pixel, new Rectangle(body.Center.X - (spikeWidth / 2), spikeY, spikeWidth, spikeHeight), color);
+        spriteBatch.Draw(_pixel, new Rectangle(body.Right - spikeWidth, spikeY, spikeWidth, spikeHeight), color);
     }
 
     private void DrawTypeMarker(SpriteBatch spriteBatch, EnemyType type, Rectangle body)
@@ -77,6 +106,14 @@ public sealed class EnemyRenderer
                 spriteBatch.Draw(_pixel, new Rectangle(inner.X, inner.Bottom - t, inner.Width, t), color);
                 spriteBatch.Draw(_pixel, new Rectangle(inner.X, inner.Y, t, inner.Height), color);
                 spriteBatch.Draw(_pixel, new Rectangle(inner.Right - t, inner.Y, t, inner.Height), color);
+                break;
+
+            case EnemyType.Lethora:
+                int square = GameConfig.Boss.InnerSquareSize;
+                spriteBatch.Draw(
+                    _pixel,
+                    new Rectangle(body.Center.X - (square / 2), body.Center.Y - (square / 2), square, square),
+                    GameConfig.Boss.InnerSquareColor);
                 break;
         }
     }

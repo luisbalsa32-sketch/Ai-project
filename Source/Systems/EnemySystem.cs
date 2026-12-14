@@ -18,6 +18,9 @@ public sealed class EnemySystem
     private readonly IEnemyBehavior[] _behaviorsByType;
     private int _activeCount;
 
+    // Lethora instances in the active list (dead ones included until RemoveDead), for the reserved slot.
+    private int _activeBossCount;
+
     /// <summary>Creates the system with a pre-warmed pool. <paramref name="capacity"/> is also the alive-enemy cap.</summary>
     public EnemySystem(int capacity)
     {
@@ -28,12 +31,14 @@ public sealed class EnemySystem
         _pool = new ObjectPool<Enemy>(capacity, () => new Enemy(nextId++, onKilled), enemy => enemy.Reset());
         _active = new Enemy?[capacity];
 
-        // Indexed by EnemyType.
+        // Indexed by EnemyType. Dragon and Lethora share one ranged keep-distance instance; their stats differ.
+        var rangedKeepDistance = new RangedKeepDistanceBehavior();
         _behaviorsByType = new IEnemyBehavior[]
         {
             new MeleeChaseBehavior(),
             new MeleeRangedBehavior(),
-            new RangedKeepDistanceBehavior(),
+            rangedKeepDistance,
+            rangedKeepDistance,
         };
     }
 
@@ -46,38 +51,47 @@ public sealed class EnemySystem
     /// <summary>Living enemies (debug spawns included). Drops the moment an enemy dies.</summary>
     public int AliveCount { get; private set; }
 
-    /// <summary>Maximum number of enemies at once.</summary>
+    /// <summary>Maximum number of enemies at once, Lethora included.</summary>
     public int Capacity => _pool.Capacity;
 
-    /// <summary>How many more enemies can be spawned right now without exceeding the cap.</summary>
-    public int AvailableSlots => _pool.AvailableCount;
+    /// <summary>
+    /// How many more regular enemies can be spawned right now. Regular enemies may fill the cap minus the slots
+    /// reserved for Lethora, so she can always spawn.
+    /// </summary>
+    public int AvailableSlots =>
+        Math.Max(0, Math.Min(_pool.AvailableCount, Capacity - GameConfig.Enemies.ReservedBossSlots - (_activeCount - _activeBossCount)));
 
     /// <summary>Active enemy at <paramref name="index"/> (0..ActiveCount-1).</summary>
     public Enemy GetActive(int index) => _active[index]!;
 
-    /// <summary>Spawns an enemy. Returns null (and spawns nothing) when the enemy cap is reached.</summary>
+    /// <summary>Spawns a regular enemy. Returns null (and spawns nothing) when no regular slot is free.</summary>
     public Enemy? Spawn(EnemyType type, Element element, Vector2 position, int groupId = GameConfig.Spawning.NoGroup)
     {
-        Enemy? enemy = _pool.Get();
-        if (enemy is null)
+        if (type == EnemyType.Lethora)
         {
-            return null;
+            throw new ArgumentException("Lethora is spawned with SpawnBoss.", nameof(type));
         }
 
-        enemy.Spawn(type, element, position, GameConfig.Enemies.GetStats(type), groupId);
-        _active[_activeCount] = enemy;
-        _activeCount++;
-        AliveCount++;
-        return enemy;
+        return AvailableSlots > 0 ? Activate(type, element, position, groupId) : null;
     }
 
-    /// <summary>Kills every living enemy through the normal death path, so death events fire (debug tool).</summary>
-    public void KillAll()
+    /// <summary>Spawns Lethora (her element comes from GameConfig.Boss). Uses the reserved slot, so it only fails if
+    /// the whole pool is in use.</summary>
+    public Enemy? SpawnBoss(Vector2 position) =>
+        _pool.AvailableCount > 0
+            ? Activate(EnemyType.Lethora, GameConfig.Boss.Element, position, GameConfig.Spawning.NoGroup)
+            : null;
+
+    /// <summary>
+    /// Kills every living enemy through the normal death path, so death events fire (debug tool).
+    /// With <paramref name="includeBoss"/> false, Lethora is spared.
+    /// </summary>
+    public void KillAll(bool includeBoss = true)
     {
         for (int i = 0; i < _activeCount; i++)
         {
             Enemy enemy = _active[i]!;
-            if (enemy.IsAlive)
+            if (enemy.IsAlive && (includeBoss || enemy.Type != EnemyType.Lethora))
             {
                 enemy.TakeDamage(enemy.Hp);
             }
@@ -142,6 +156,26 @@ public sealed class EnemySystem
         AliveCount = 0;
     }
 
+    private Enemy? Activate(EnemyType type, Element element, Vector2 position, int groupId)
+    {
+        Enemy? enemy = _pool.Get();
+        if (enemy is null)
+        {
+            return null;
+        }
+
+        enemy.Spawn(type, element, position, GameConfig.Enemies.GetStats(type), groupId);
+        _active[_activeCount] = enemy;
+        _activeCount++;
+        AliveCount++;
+        if (type == EnemyType.Lethora)
+        {
+            _activeBossCount++;
+        }
+
+        return enemy;
+    }
+
     private void HandleKilled(Enemy enemy)
     {
         AliveCount--;
@@ -151,6 +185,11 @@ public sealed class EnemySystem
     private void RemoveAt(int index)
     {
         Enemy enemy = _active[index]!;
+        if (enemy.Type == EnemyType.Lethora)
+        {
+            _activeBossCount--;
+        }
+
         _activeCount--;
         _active[index] = _active[_activeCount];
         _active[_activeCount] = null;

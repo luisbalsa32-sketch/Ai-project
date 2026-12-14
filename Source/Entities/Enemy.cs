@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace AIGame.Entities;
 
 /// <summary>
-/// Pooled regular enemy. Elemental variants share the same class and stats; only <see cref="Element"/> differs.
+/// Pooled enemy, regular or the boss Lethora (<see cref="EnemyType.Lethora"/>). Elemental variants share the same class and stats; only <see cref="Element"/> differs.
 /// AI lives in the behavior classes and the update loop in EnemySystem.
 /// </summary>
 public sealed class Enemy : IDamageable
@@ -89,6 +89,17 @@ public sealed class Enemy : IDamageable
             IsAlive = false;
             _onKilled(this);
         }
+    }
+
+    /// <summary>Debug tool: sets HP to a fraction of max HP (never 0, so it cannot kill). Does nothing when dead.</summary>
+    public void SetHpFraction(float fraction)
+    {
+        if (!IsAlive)
+        {
+            return;
+        }
+
+        Hp = MathF.Max(1f, MaxHp * Math.Clamp(fraction, 0f, 1f));
     }
 
     /// <summary>Advances the hit flash and the long-range cooldown. The attack timer is driven by the behavior.</summary>

@@ -15,6 +15,7 @@ public sealed class RunEndedState : IGameState
     private readonly PlaceholderTextures _textures;
     private readonly PlayingState _playing;
     private readonly string _heading;
+    private readonly Color _headingColor;
     private readonly Color _background;
 
     /// <summary>Creates an end screen for <paramref name="id"/> (GameOver or Victory).</summary>
@@ -25,6 +26,7 @@ public sealed class RunEndedState : IGameState
         PlaceholderTextures textures,
         PlayingState playing,
         string heading,
+        Color headingColor,
         Color background)
     {
         if (id is not (GameState.GameOver or GameState.Victory))
@@ -38,6 +40,7 @@ public sealed class RunEndedState : IGameState
         _textures = textures;
         _playing = playing;
         _heading = heading;
+        _headingColor = headingColor;
         _background = background;
     }
 
@@ -71,7 +74,7 @@ public sealed class RunEndedState : IGameState
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         spriteBatch.Draw(_textures.Pixel, new Rectangle(0, 0, width, height), _background);
         BlockText.DrawCentered(
-            spriteBatch, _textures.Pixel, _heading, width, headingY, GameConfig.UI.HeadingCellSize, GameConfig.UI.TextColor);
+            spriteBatch, _textures.Pixel, _heading, width, headingY, GameConfig.UI.HeadingCellSize, _headingColor);
         BlockText.DrawCentered(
             spriteBatch, _textures.Pixel, GameConfig.UI.RestartHintText, width, hintY, GameConfig.UI.HintCellSize, GameConfig.UI.TextColor);
         spriteBatch.End();

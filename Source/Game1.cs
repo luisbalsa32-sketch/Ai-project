@@ -83,9 +83,11 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _stateMachine.Register(playing);
         _stateMachine.Register(new PausedState(_stateMachine, _input, _textures, playing));
         _stateMachine.Register(new RunEndedState(
-            GameState.GameOver, _stateMachine, _input, _textures, playing, GameConfig.UI.GameOverText, GameConfig.UI.GameOverBackground));
+            GameState.GameOver, _stateMachine, _input, _textures, playing, GameConfig.UI.GameOverText,
+            GameConfig.UI.TextColor, GameConfig.UI.GameOverBackground));
         _stateMachine.Register(new RunEndedState(
-            GameState.Victory, _stateMachine, _input, _textures, playing, GameConfig.UI.VictoryText, GameConfig.UI.VictoryBackground));
+            GameState.Victory, _stateMachine, _input, _textures, playing, GameConfig.UI.VictoryText,
+            GameConfig.UI.VictoryTitleColor, GameConfig.UI.VictoryBackground));
     }
 
     private void OnClientSizeChanged(object? sender, EventArgs e)

@@ -20,7 +20,7 @@ public class SpawnDirectorTests
             Phases = new PhaseManager(Player);
             Enemies = new EnemySystem(GameConfig.MaxEnemies);
             Groups = new EnemyGroupTracker(Enemies, GameConfig.Spawning.MaxTrackedGroups);
-            Director = new SpawnDirector(Phases, Enemies, Groups, new Random(seed));
+            Director = new SpawnDirector(Phases, Groups, new GroupSpawner(Enemies, Groups, new Random(seed)));
         }
 
         public Player Player { get; }
@@ -200,7 +200,9 @@ public class SpawnDirectorTests
     public void EnemyCap_SpawnsASmallerGroup_AndNoGroupWhenFull()
     {
         var rig = new Rig();
-        for (int i = 0; i < GameConfig.MaxEnemies - 2; i++)
+        // Regular enemies fill the cap minus Lethora's reserved slot.
+        int regularCap = GameConfig.MaxEnemies - GameConfig.Enemies.ReservedBossSlots;
+        for (int i = 0; i < regularCap - 2; i++)
         {
             rig.Enemies.Spawn(EnemyType.Orc, Element.Arcane, Vector2.Zero);
         }
@@ -208,7 +210,7 @@ public class SpawnDirectorTests
         rig.Run(Step);
         Assert.Equal(1, rig.SpawnedGroups);
         Assert.Equal(2, rig.Groups.GetTracked(0).OriginalSize);
-        Assert.Equal(GameConfig.MaxEnemies, rig.Enemies.AliveCount);
+        Assert.Equal(regularCap, rig.Enemies.AliveCount);
 
         rig.Run(20f);
         Assert.Equal(1, rig.SpawnedGroups);
@@ -229,13 +231,13 @@ public class SpawnDirectorTests
         var random = new Random(42);
         PhaseDefinition phase3 = GameConfig.Phases.GetDefinition(PhaseId.Phase3);
         PhaseDefinition phase1 = GameConfig.Phases.GetDefinition(PhaseId.Phase1);
-        var counts = new int[GameConfig.Enemies.TypeCount];
+        var counts = new int[GameConfig.Enemies.RegularTypeCount];
         const int rolls = 20000;
 
         for (int i = 0; i < rolls; i++)
         {
-            counts[(int)SpawnDirector.RollEnemyType(phase3, random)]++;
-            Assert.NotEqual(EnemyType.Dragon, SpawnDirector.RollEnemyType(phase1, random));
+            counts[(int)GroupSpawner.RollEnemyType(phase3, random)]++;
+            Assert.NotEqual(EnemyType.Dragon, GroupSpawner.RollEnemyType(phase1, random));
         }
 
         Assert.InRange(counts[(int)EnemyType.Orc] / (float)rolls, 0.18f, 0.22f);
@@ -252,7 +254,7 @@ public class SpawnDirectorTests
 
         for (int i = 0; i < 360; i++)
         {
-            Vector2 center = SpawnDirector.PickClusterCenter(View, MathHelper.ToRadians(i));
+            Vector2 center = GroupSpawner.PickClusterCenter(View, MathHelper.ToRadians(i));
             float dx = MathF.Max(MathF.Max(grown.Left - center.X, center.X - grown.Right), 0f);
             float dy = MathF.Max(MathF.Max(grown.Top - center.Y, center.Y - grown.Bottom), 0f);
             float distanceToGrownView = MathF.Sqrt((dx * dx) + (dy * dy));

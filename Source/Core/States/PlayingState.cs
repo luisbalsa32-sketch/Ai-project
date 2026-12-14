@@ -39,10 +39,12 @@ public sealed class PlayingState : IGameState
     private readonly EnemyAttackContext _enemyAttacks;
     private readonly PhaseManager _phases;
     private readonly EnemyGroupTracker _groups;
+    private readonly GroupSpawner _groupSpawner;
     private readonly SpawnDirector _spawnDirector;
     private readonly PowerUpSystem _powerUps;
     private readonly PickupSystem _pickups;
     private readonly DropSystem _drops;
+    private readonly BossController _boss;
 
     private readonly WorldGridRenderer _gridRenderer;
     private readonly PlayerRenderer _playerRenderer;
@@ -55,6 +57,7 @@ public sealed class PlayingState : IGameState
     private readonly PlayerHealthBarRenderer _healthBarRenderer;
     private readonly ElementIndicatorRenderer _elementIndicatorRenderer;
     private readonly PowerUpPanelRenderer _powerUpPanelRenderer;
+    private readonly BossHealthBarRenderer _bossHealthBarRenderer;
 
 #if DEBUG
     private readonly DebugEnemySpawner _debugSpawner;
@@ -92,10 +95,12 @@ public sealed class PlayingState : IGameState
         _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
         _phases = new PhaseManager(_player);
         _groups = new EnemyGroupTracker(_enemies, GameConfig.Spawning.MaxTrackedGroups);
-        _spawnDirector = new SpawnDirector(_phases, _enemies, _groups, random);
+        _groupSpawner = new GroupSpawner(_enemies, _groups, random);
+        _spawnDirector = new SpawnDirector(_phases, _groups, _groupSpawner);
         _powerUps = new PowerUpSystem(_player, _phases);
         _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
         _drops = new DropSystem(_enemies, _phases, _pickups, random);
+        _boss = new BossController(_phases, _enemies, _groupSpawner, _drops);
 
         _gridRenderer = new WorldGridRenderer(textures.Pixel);
         _playerRenderer = new PlayerRenderer(textures.Pixel);
@@ -108,12 +113,13 @@ public sealed class PlayingState : IGameState
         _healthBarRenderer = new PlayerHealthBarRenderer(textures.Pixel);
         _elementIndicatorRenderer = new ElementIndicatorRenderer(textures.Pixel);
         _powerUpPanelRenderer = new PowerUpPanelRenderer(textures.Pixel);
+        _bossHealthBarRenderer = new BossHealthBarRenderer(textures.Pixel);
 
 #if DEBUG
         _debugSpawner = new DebugEnemySpawner(_enemies, random);
         _debugPowerUps = new DebugPowerUpTools(_powerUps, _pickups, _drops);
         _debugPhaseInfo = new DebugPhaseInfo(
-            setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups);
+            setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups, _boss);
         _phaseBarRenderer = new PhaseProgressBarRenderer(textures.Pixel);
 #endif
 
@@ -123,12 +129,13 @@ public sealed class PlayingState : IGameState
     public GameState Id => GameState.Playing;
 
     /// <summary>
-    /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, groups, enemies,
-    /// power-ups, clones, pickups, drops and both kinds of projectiles. Called before entering from the main menu or
-    /// on restart, but not when resuming from pause.
+    /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, boss controller,
+    /// groups, enemies, power-ups, clones, pickups, drops and both kinds of projectiles. Called before entering from
+    /// the main menu or on restart, but not when resuming from pause.
     /// </summary>
     public void StartNewRun()
     {
+        _boss.Reset();
         _player.Reset(GameConfig.Player.SpawnPosition);
         _camera.SnapTo(_player.Position);
         _mouseWorld = _player.Position + _player.AimDirection;
@@ -190,6 +197,7 @@ public sealed class PlayingState : IGameState
 
         _phases.Update(deltaTime, _enemies.AliveCount);
         _spawnDirector.Update(deltaTime, _camera.VisibleWorldBounds);
+        _boss.Update(deltaTime, _camera.VisibleWorldBounds);
         _enemies.Update(_player, _enemyAttacks, deltaTime);
 
         // Separation needs neighbours at their new positions; projectiles need the separated positions.
@@ -211,11 +219,21 @@ public sealed class PlayingState : IGameState
         _debugPhaseInfo.Update(deltaTime);
 #endif
 
+        // Player death is checked first, so a frame where both happen is a Game Over, never a Victory.
         if (!_player.IsAlive)
         {
             _stateMachine.ChangeState(GameState.GameOver);
         }
+        else if (_boss.IsBossDefeated && _enemies.AliveCount == 0)
+        {
+            LogVictory();
+            _stateMachine.ChangeState(GameState.Victory);
+        }
     }
+
+    [System.Diagnostics.Conditional("DEBUG")]
+    private void LogVictory() =>
+        System.Diagnostics.Debug.WriteLine($"[Boss] victory: Lethora dead and the field is clear ({_boss.GroupsSummoned} groups summoned)");
 
     public void Draw(SpriteBatch spriteBatch)
     {
@@ -236,6 +254,7 @@ public sealed class PlayingState : IGameState
         _healthBarRenderer.Draw(spriteBatch, _player);
         _elementIndicatorRenderer.Draw(spriteBatch, _player);
         _powerUpPanelRenderer.Draw(spriteBatch, _powerUps);
+        _bossHealthBarRenderer.Draw(spriteBatch, _boss);
 #if DEBUG
         _phaseBarRenderer.Draw(spriteBatch, _phases);
 #endif
@@ -271,10 +290,46 @@ public sealed class PlayingState : IGameState
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugKillAllEnemies))
         {
-            _enemies.KillAll();
+            _enemies.KillAll(includeBoss: false);
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugJumpToBoss))
+        {
+            JumpToBossPhase();
+        }
+
+        Enemy? boss = _boss.Boss;
+        if (boss is not null)
+        {
+            if (_input.IsKeyPressed(GameConfig.Controls.DebugDamageBoss))
+            {
+                boss.TakeDamage(GameConfig.Boss.DebugDamage);
+            }
+
+            if (_input.IsKeyPressed(GameConfig.Controls.DebugSetBossLowHp))
+            {
+                boss.SetHpFraction(GameConfig.Boss.DebugHpFraction);
+            }
         }
 
         return false;
+    }
+
+    // Through the normal flow: clear the field, then end each remaining phase so PhaseManager advances one phase at a
+    // time (HP refill, power-up reset) and finally enters Boss and raises OnBossPhaseStarted.
+    private void JumpToBossPhase()
+    {
+        if (_phases.CurrentPhase == PhaseId.Boss)
+        {
+            return;
+        }
+
+        _enemies.KillAll();
+        while (_phases.CurrentPhase != PhaseId.Boss)
+        {
+            _phases.SkipToWaitingForClear();
+            _phases.Update(0f, _enemies.AliveCount);
+        }
     }
 #endif
 }

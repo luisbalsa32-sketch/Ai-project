@@ -8,7 +8,8 @@ namespace AIGame.Systems.DevTools;
 
 /// <summary>
 /// Debug-only: shows phase, state, time left, intensity, groups, enemies alive, group size, element, power-up stacks
-/// and pickups on the ground in the window title,
+/// pickups on the ground and, during the boss fight, boss HP, boss group, summon timer and groups summoned in the
+/// window title,
 /// refreshed at most a few times per second. Allocating the title string is accepted in Debug builds only.
 /// </summary>
 public sealed class DebugPhaseInfo
@@ -21,6 +22,7 @@ public sealed class DebugPhaseInfo
     private readonly Player _player;
     private readonly PowerUpSystem _powerUps;
     private readonly PickupSystem _pickups;
+    private readonly BossController _boss;
     private float _timeUntilRefresh;
 
     /// <summary>Creates the reporter.</summary>
@@ -32,7 +34,8 @@ public sealed class DebugPhaseInfo
         EnemySystem enemies,
         Player player,
         PowerUpSystem powerUps,
-        PickupSystem pickups)
+        PickupSystem pickups,
+        BossController boss)
     {
         ArgumentNullException.ThrowIfNull(setWindowTitle);
         _setWindowTitle = setWindowTitle;
@@ -43,6 +46,7 @@ public sealed class DebugPhaseInfo
         _player = player;
         _powerUps = powerUps;
         _pickups = pickups;
+        _boss = boss;
     }
 
     /// <summary>Refreshes the title when the refresh interval has passed.</summary>
@@ -60,10 +64,24 @@ public sealed class DebugPhaseInfo
             $"intensity {_phases.CurrentIntensity:0.0} | groups {_groups.ActiveCount} active / {_groups.TrackedCount} tracked | " +
             $"enemies {_enemies.AliveCount} | group size {_director.CurrentGroupSize} | element {_player.Element} | " +
             $"stacks FR{Stacks(PowerUpType.FireRate)} DMG{Stacks(PowerUpType.Damage)} XP{Stacks(PowerUpType.ExtraProjectile)} " +
-            $"CL{Stacks(PowerUpType.Clone)} RG{Stacks(PowerUpType.Regeneration)} | pickups {_pickups.ActiveCount}");
+            $"CL{Stacks(PowerUpType.Clone)} RG{Stacks(PowerUpType.Regeneration)} | pickups {_pickups.ActiveCount}" +
+            BossText());
     }
 
     private int Stacks(PowerUpType type) => _powerUps.GetStackCount(type);
+
+    private string BossText()
+    {
+        if (!_boss.IsBossAlive && !_boss.IsBossDefeated)
+        {
+            return string.Empty;
+        }
+
+        string hp = _boss.IsBossAlive ? $"{_boss.BossHp:0}/{_boss.BossMaxHp:0}" : "dead";
+        string timer = _boss.SummonTimeRemaining is float remaining ? $"{remaining:0.0}s" : "-";
+        return $" | boss {hp} | boss group {_boss.CurrentGroupAlive}/{_boss.CurrentGroupOriginalSize} | " +
+               $"summon {timer} | summoned {_boss.GroupsSummoned}";
+    }
 
     /// <summary>Makes the next update refresh the title at once (new run).</summary>
     public void Reset() => _timeUntilRefresh = 0f;

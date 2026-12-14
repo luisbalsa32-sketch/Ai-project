@@ -47,7 +47,9 @@ public class GameConfigTests
     [Fact]
     public void EnemyTypeCount_MatchesEnum()
     {
-        Assert.Equal(GameConfig.Enemies.TypeCount, Enum.GetValues<EnemyType>().Length);
+        // Every regular type plus Lethora, who is last and never rolled.
+        Assert.Equal(GameConfig.Enemies.RegularTypeCount + 1, Enum.GetValues<EnemyType>().Length);
+        Assert.Equal(GameConfig.Enemies.RegularTypeCount, (int)EnemyType.Lethora);
     }
 
     [Fact]

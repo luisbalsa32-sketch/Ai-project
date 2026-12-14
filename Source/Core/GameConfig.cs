@@ -72,6 +72,13 @@ public static class GameConfig
         /// <summary>Debug builds only: toggle a 100% drop chance.</summary>
         public const Keys DebugToggleAlwaysDrop = Keys.F10;
 
+        /// <summary>Debug builds only: go to the boss phase through the normal phase flow.</summary>
+        public const Keys DebugJumpToBoss = Keys.M;
+
+        /// <summary>Debug builds only: deal damage to Lethora / set her HP to a fraction (values in GameConfig.Boss).</summary>
+        public const Keys DebugDamageBoss = Keys.J;
+        public const Keys DebugSetBossLowHp = Keys.H;
+
         /// <summary>Debug builds only: spawn an Orc / Demon / Dragon at the mouse with a random element.</summary>
         public const Keys DebugSpawnOrc = Keys.Z;
         public const Keys DebugSpawnDemon = Keys.X;
@@ -146,8 +153,11 @@ public static class GameConfig
     /// <summary>Regular enemies. Elemental variants share these stats.</summary>
     public static class Enemies
     {
-        /// <summary>Number of regular enemy types (values of EnemyType).</summary>
-        public const int TypeCount = 3;
+        /// <summary>Number of regular enemy types (Orc, Demon, Dragon); the first values of EnemyType. Lethora is not rolled.</summary>
+        public const int RegularTypeCount = 3;
+
+        /// <summary>Enemy slots kept free for Lethora, so she can always spawn. Regular enemies use the rest of the cap.</summary>
+        public const int ReservedBossSlots = 1;
 
         public const float ProjectileSpeed = 220f;
 
@@ -171,8 +181,8 @@ public static class GameConfig
         /// <summary>Fraction of the overlap between two enemies removed per second by the soft separation.</summary>
         public const float SeparationStrength = 12f;
 
-        /// <summary>Largest enemy collider radius; pads the separation query.</summary>
-        public const float MaxColliderRadius = 14f;
+        /// <summary>Largest enemy collider radius (Lethora); pads the separation query.</summary>
+        public const float MaxColliderRadius = 20f;
 
         /// <summary>Angle step in radians (golden angle) used to push apart enemies standing on the exact same point.</summary>
         public const float CoincidentSeparationAngleStep = 2.39996f;
@@ -202,14 +212,16 @@ public static class GameConfig
                 KeepDistance: 200f, KeepDistanceTolerance: KeepDistanceTolerance, ColliderRadius: 14f),
         };
 
-        // Indexed by EnemyType: side of the placeholder square.
+        // Indexed by EnemyType (regular types): side of the placeholder square.
         private static readonly int[] DrawSizeByType = { 12, 16, 28 };
 
-        /// <summary>Stats of the given enemy type.</summary>
-        public static EnemyStats GetStats(EnemyType type) => StatsByType[(int)type];
+        /// <summary>Stats of the given enemy type; Lethora uses <see cref="Boss.Stats"/>.</summary>
+        public static EnemyStats GetStats(EnemyType type) =>
+            type == EnemyType.Lethora ? Boss.Stats : StatsByType[(int)type];
 
         /// <summary>Side of the placeholder square drawn for the given enemy type.</summary>
-        public static int GetDrawSize(EnemyType type) => DrawSizeByType[(int)type];
+        public static int GetDrawSize(EnemyType type) =>
+            type == EnemyType.Lethora ? Boss.DrawSize : DrawSizeByType[(int)type];
 
         /// <summary>Demon marker: dark square in the centre.</summary>
         public const int DemonMarkerSize = 6;
@@ -248,10 +260,30 @@ public static class GameConfig
         public static readonly EnemyStats Stats = new(
             MaxHp: 7000, Damage: 300f, AttacksPerSecond: 1f, MoveSpeed: 50f,
             MeleeRange: 0f, RangedAttackRange: 300f, RangedAttackCooldown: 0f,
-            KeepDistance: 240f, KeepDistanceTolerance: Enemies.KeepDistanceTolerance, ColliderRadius: 16f);
+            KeepDistance: 240f, KeepDistanceTolerance: Enemies.KeepDistanceTolerance, ColliderRadius: 20f);
 
-        /// <summary>Delay between the death of the last summoned group and the next summon.</summary>
+        /// <summary>
+        /// Delay between the death of the last member of the current summoned group and the next summon.
+        /// Summoned groups use the Boss phase definition (intensity 1.0 -> 12 enemies, Orc 20 / Demon 50 / Dragon 30).
+        /// </summary>
         public const float SummonDelay = 5f;
+
+        /// <summary>Side of the placeholder square (bigger than the Dragon).</summary>
+        public const int DrawSize = 36;
+
+        /// <summary>Darker square drawn inside her body.</summary>
+        public const int InnerSquareSize = 18;
+        public static readonly Color InnerSquareColor = new(80, 30, 120);
+
+        /// <summary>Crown on top of her body: a base band and three spikes.</summary>
+        public const int CrownBaseHeight = 3;
+        public const int CrownSpikeWidth = 4;
+        public const int CrownSpikeHeight = 4;
+        public static readonly Color CrownColor = new(255, 210, 60);
+
+        /// <summary>Debug builds only: damage dealt by the J key and the HP fraction set by the H key.</summary>
+        public const float DebugDamage = 1000f;
+        public const float DebugHpFraction = 0.10f;
 
         /// <summary>Lethora keeps exactly one summoned group alive at a time.</summary>
         public const int MaxActiveSummonGroups = 1;
@@ -548,7 +580,8 @@ public static class GameConfig
         public static readonly Color MainMenuBackground = new(20, 14, 32);
         public static readonly Color PauseOverlay = new(0, 0, 0, 160);
         public static readonly Color GameOverBackground = new(60, 12, 16);
-        public static readonly Color VictoryBackground = new(16, 50, 28);
+        public static readonly Color VictoryBackground = new(40, 70, 24);
+        public static readonly Color VictoryTitleColor = new(255, 215, 80);
         public static readonly Color TextColor = new(230, 230, 240);
 
         public const string TitleText = "LETHORA";
@@ -585,5 +618,14 @@ public static class GameConfig
         /// <summary>Square in the player's element color, right of the HP bar.</summary>
         public const int ElementIndicatorSize = 8;
         public const int ElementIndicatorGap = 4;
+
+        /// <summary>Temporary boss HP bar (top centre, screen space, below the debug phase bar) while Lethora is alive.</summary>
+        public const int BossHpBarWidth = 200;
+        public const int BossHpBarHeight = 6;
+        public const int BossHpBarY = 8;
+        public const int BossHpBarBorder = 1;
+        public static readonly Color BossHpBarBorderColor = new(230, 230, 240);
+        public static readonly Color BossHpBarBackColor = new(30, 10, 40);
+        public static readonly Color BossHpBarFillColor = new(170, 60, 230);
     }
 }

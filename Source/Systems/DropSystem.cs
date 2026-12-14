@@ -67,9 +67,15 @@ public sealed class DropSystem
         throw new InvalidOperationException("Drop weights do not cover the roll.");
     }
 
-    // Enemies that die while the phase waits for the clear still use that phase's chance.
+    // Enemies that die while the phase waits for the clear still use that phase's chance. Lethora never rolls here:
+    // BossController gives her guaranteed drop, so she cannot drop twice.
     private void HandleEnemyDied(EnemyDiedArgs args)
     {
+        if (args.Type == EnemyType.Lethora)
+        {
+            return;
+        }
+
         float chance = AlwaysDrop ? 1f : _phases.CurrentDefinition.DropChance;
         if (_random.NextSingle() < chance)
         {
