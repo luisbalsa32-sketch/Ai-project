@@ -448,7 +448,7 @@ public static class GameConfig
         /// <summary>Debug builds only: switch between the sprite art and the placeholders (characters and ground).</summary>
         public const Keys DebugToggleSprites = Keys.G;
 
-        /// <summary>Debug builds only: draw the collider circles of the player and the enemies.</summary>
+        /// <summary>Debug builds only: draw the collider circles of the player and the enemies, and each clone's fire direction and number.</summary>
         public const Keys DebugToggleColliders = Keys.O;
 
         /// <summary>Debug builds only: turn the character animations on / off (off = frame 0).</summary>
@@ -759,16 +759,16 @@ public static class GameConfig
         public const int MaxStacksPerType = 20;
 
         /// <summary>
-        /// Distance from the player to the first pair of clones. Clone 1 sits at aim + 90°, clone 2 at aim - 90°,
-        /// clone 3 at aim + 90° at twice the distance, clone 4 at aim - 90° at twice the distance, and so on.
+        /// Distance from the player to a clone of the first ring. Each clone stands in the direction of its own slot
+        /// (see CloneSlots: clone 1 behind, 2 left, 3 right, 4 left-back, ...) and fires that way.
         /// </summary>
         public const float CloneOffsetDistance = 24f;
 
-        /// <summary>Angle between the player's aim and a clone's slot side, in degrees.</summary>
-        public const float CloneSideAngleDegrees = 90f;
+        /// <summary>Clones per ring around the player; clone k is in ring (k - 1) / CloneRingSize.</summary>
+        public const int CloneRingSize = 8;
 
-        /// <summary>Clones fire at the player's aim rotated by this many degrees (opposite direction).</summary>
-        public const float CloneFireAngleDegrees = 180f;
+        /// <summary>Extra distance from the player for each ring after the first, in pixels.</summary>
+        public const float CloneRingDistanceStep = 10f;
 
         /// <summary>Clone damage as a fraction of the player's effective damage.</summary>
         public const float CloneDamageMultiplier = 1.0f;
@@ -905,6 +905,10 @@ public static class GameConfig
         /// <summary>Animator labels: gap (px) above the sprite's half height, and colour.</summary>
         public const int AnimatorLabelGap = 12;
         public static readonly Color AnimatorLabelColor = new(255, 255, 160);
+
+        /// <summary>Clone direction lines (shown with the collider overlay): length in pixels and opacity.</summary>
+        public const float CloneDirectionLineLength = 28f;
+        public const float CloneDirectionLineAlpha = 0.8f;
 
         /// <summary>Seconds over which the overlay averages frame time, FPS and allocated bytes.</summary>
         public const float MeasureWindow = 1f;

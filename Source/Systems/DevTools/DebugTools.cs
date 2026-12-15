@@ -32,6 +32,7 @@ public sealed class DebugTools
     private readonly DebugStressTest _stress;
     private readonly DebugColliderOverlay _colliders;
     private readonly DebugAnimatorLabels _animatorLabels;
+    private readonly DebugCloneDirections _cloneDirections;
     private int _timeScaleIndex;
 
     /// <summary>Creates the tools over the run's systems (created once by PlayingState).</summary>
@@ -43,6 +44,7 @@ public sealed class DebugTools
         Random random,
         Action<string> setWindowTitle,
         Player player,
+        CloneSystem clones,
         PhaseManager phases,
         SpawnDirector spawnDirector,
         EnemyGroupTracker groups,
@@ -67,6 +69,7 @@ public sealed class DebugTools
         _stress = new DebugStressTest(enemies, powerUps, random);
         _colliders = new DebugColliderOverlay(pixel, player, enemies);
         _animatorLabels = new DebugAnimatorLabels(font, enemies);
+        _cloneDirections = new DebugCloneDirections(pixel, font, player, clones);
     }
 
     /// <summary>True while F11 hides the HUD.</summary>
@@ -134,6 +137,7 @@ public sealed class DebugTools
     public void DrawWorldOverlay(SpriteBatch spriteBatch, Rectangle visibleWorld)
     {
         _colliders.Draw(spriteBatch, visibleWorld);
+        _cloneDirections.Draw(spriteBatch, visibleWorld);
         _animatorLabels.Draw(spriteBatch, visibleWorld);
     }
 
@@ -167,6 +171,7 @@ public sealed class DebugTools
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleColliders))
         {
             _colliders.IsVisible = !_colliders.IsVisible;
+            _cloneDirections.IsVisible = _colliders.IsVisible;
         }
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleAnimations))

@@ -15,7 +15,7 @@ public sealed class PlayerModifiers
     /// <summary>Projectiles fired in addition to the first one, as a fan.</summary>
     public int ExtraProjectiles { get; set; }
 
-    /// <summary>Clones beside the player that fire the opposite way.</summary>
+    /// <summary>Clones around the player; each fires in the direction of its own slot (CloneSlots).</summary>
     public int CloneCount { get; set; }
 
     /// <summary>Removes every bonus.</summary>

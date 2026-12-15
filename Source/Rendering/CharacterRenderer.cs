@@ -141,7 +141,7 @@ public sealed class CharacterRenderer
         DrawSprite(spriteBatch, frame.Texture, frame, player.Position, offset, player.FacingLeft, Color.White);
     }
 
-    // Clones copy the player's animation; they shoot opposite to the player's aim, so they face the other way.
+    // Clones copy the player's animation; each faces along its own fire direction.
     private void DrawClone(SpriteBatch spriteBatch, Clone clone, Player player, bool useSprites, bool animate)
     {
         CharacterFrames? frames = useSprites ? _sprites.GetClone(player.Element) : null;
@@ -156,7 +156,7 @@ public sealed class CharacterRenderer
         Point offset = animate ? animator.GetDrawOffset(GameConfig.Animation.Mage) : Point.Zero;
         DrawShadow(spriteBatch, _sprites.CloneShadow, clone.Position, GameConfig.Sprites.Clone, hoverHeight: 0);
         DrawSprite(
-            spriteBatch, frame.Texture, frame, clone.Position, offset, !player.FacingLeft, Color.White * GameConfig.PowerUps.CloneAlpha);
+            spriteBatch, frame.Texture, frame, clone.Position, offset, clone.FacingLeft, Color.White * GameConfig.PowerUps.CloneAlpha);
     }
 
     private void DrawEnemy(SpriteBatch spriteBatch, Enemy enemy, bool useSprites, bool animate)

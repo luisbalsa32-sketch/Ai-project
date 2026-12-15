@@ -113,7 +113,7 @@ Power-up	Effect per stack
 Fire rate	+25% attack rate (additive)
 Damage	+25% damage (additive)
 Extra projectile	+1 projectile, fan spread with 10° between shots
-Clone	A clone of the mage stays beside the player and shoots in the opposite direction of the player's aim (aim + 180°), at the same time, with the same element, damage and extra-projectile fan. Clone 1 sits at aim + 90°, clone 2 at aim - 90°, clone 3 at aim + 90° at twice the distance, clone 4 at aim - 90° at twice the distance, and so on (configurable)
+Clone	A clone of the mage stands beside the player and fires at the same moment as the player, with the same element, damage bonus (times the clone damage multiplier) and extra-projectile fan, centred on its OWN direction. Each clone has a fixed slot; angles are relative to the player's current aim, seen from the character: 0 = front, 90 = left, 180 = behind, 270 = right (screen Y points down: for aim (1, 0), left is screen-up). Clone 1 = 180 (behind), clone 2 = 90 (left), clone 3 = 270 (right), clone 4 = 135, clone 5 = 225, clone 6 = 45, clone 7 = 315. Clone 8 and beyond take the midpoint of the largest remaining gap between the occupied directions (the aim, 0, is always occupied); ties go to the gap closest to behind (180), then to the left side (smaller angle): 8 = 157.5, 9 = 202.5, 10 = 112.5, 11 = 247.5, 12 = 67.5, 13 = 292.5, 14 = 22.5, 15 = 337.5, and so on. Clone k always keeps slot k; the highest-numbered clones disappear first. The fire direction is the exact slot direction from the current aim (never the clone's smoothed position). Each clone stands at the clone offset distance from the player in its slot direction (the formation rotates with the aim), CloneRingSize (8) clones per ring, each extra ring CloneRingDistanceStep (10 px) further out, and faces along its own fire direction (configurable)
 Regeneration	+10 HP/s, never above max HP
 
 Type-change power-ups (Arcane / Fire / Lightning): set the player's element immediately. No duration. The element stays until another type-change pickup is collected.
@@ -162,7 +162,7 @@ Tests: dotnet test Tests/AIGame.Tests (add -c Release for the Release build). Th
 Debug keys (Debug builds only; a Release build contains none of them):
 F1-F5 add a Fire Rate / Damage / Extra Projectile / Clone / Regeneration stack. F6-F8 drop an Arcane / Fire / Lightning type-change pickup at the mouse. F9 drops a guaranteed pickup at the mouse. F10 toggles a 100% drop chance.
 Z / X / C spawn an Orc / Demon / Dragon at the mouse. V spawns a ring of Orcs. B toggles god mode. K kills all enemies (not Lethora).
-G toggles sprites / placeholders. O draws the collider circles of the player and the enemies.
+G toggles sprites / placeholders. O draws the collider circles of the player and the enemies, plus a line along each clone's fire direction (element color) with its clone number. F4 adds a Clone stack.
 T toggles the character animations (off = frame 0). Y cycles slow motion (1x, 0.5x, 0.25x, 0.1x; gameplay deltaTime only). U shows each enemy's animator state and frame index.
 I advances to the next phase now (clears the field, then the normal phase change; not in the boss phase).
 Free letters for future debug keys: E, F. Game keys (never reuse): W, A, S, D, R, Q, Esc, Enter (Alt+Enter = fullscreen).

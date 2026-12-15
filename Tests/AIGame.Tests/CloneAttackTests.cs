@@ -37,21 +37,6 @@ public class CloneAttackTests
     }
 
     [Fact]
-    public void SlotPositions_AlternateSides_AndGrowOutward()
-    {
-        float d = GameConfig.PowerUps.CloneOffsetDistance;
-
-        Vector2 first = CloneSystem.GetSlotPosition(0, Vector2.Zero, Vector2.UnitX);
-        Vector2 second = CloneSystem.GetSlotPosition(1, Vector2.Zero, Vector2.UnitX);
-        Vector2 third = CloneSystem.GetSlotPosition(2, Vector2.Zero, Vector2.UnitX);
-
-        Assert.Equal(0f, first.X, 0.001f);
-        Assert.Equal(d, first.Y, 0.001f);
-        Assert.Equal(-d, second.Y, 0.001f);
-        Assert.Equal(2f * d, third.Y, 0.001f);
-    }
-
-    [Fact]
     public void Clones_SettleOnTheirSlots_AndFollowTheCloneCount()
     {
         var (_, _, clones) = Create();
@@ -73,7 +58,7 @@ public class CloneAttackTests
     }
 
     [Fact]
-    public void Clone_FiresTheSameFanTheOppositeWay_WithTheCurrentElementAndDamage()
+    public void FirstClone_FiresTheSameFanBackwards_WithTheCurrentElementAndDamage()
     {
         var (attack, projectiles, clones) = Create();
         var player = new Player { Element = Element.Fire };

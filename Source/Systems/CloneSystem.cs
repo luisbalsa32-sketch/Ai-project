@@ -6,8 +6,10 @@ using Microsoft.Xna.Framework;
 namespace AIGame.Systems;
 
 /// <summary>
-/// Keeps one clone per Clone stack beside the player. Clone 1 sits at aim + 90°, clone 2 at aim - 90°, clone 3 at
-/// aim + 90° at twice the distance, and so on. Clones glide toward their slots with frame-rate independent smoothing.
+/// Keeps one clone per Clone stack around the player. Clone k always uses slot k (see CloneSlots): it stands in the
+/// direction it fires, so the whole formation rotates with the aim. The place around the player eases along the
+/// shortest arc and the position follows it, both with frame-rate independent smoothing, so a quick aim flip swings
+/// the clones around the player instead of through it. The fire direction is never smoothed.
 /// </summary>
 public sealed class CloneSystem
 {
@@ -17,6 +19,10 @@ public sealed class CloneSystem
     public CloneSystem(int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        if (capacity > CloneSlots.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(capacity), "More clones than precomputed slots.");
+        }
 
         _clones = new Clone[capacity];
         for (int i = 0; i < capacity; i++)
@@ -31,15 +37,9 @@ public sealed class CloneSystem
     /// <summary>Active clone at <paramref name="index"/> (0..ActiveCount-1).</summary>
     public Clone GetActive(int index) => _clones[index];
 
-    /// <summary>Target position of clone <paramref name="index"/> for the given player position and aim.</summary>
-    public static Vector2 GetSlotPosition(int index, Vector2 playerPosition, Vector2 aimDirection)
-    {
-        float side = MathHelper.ToRadians(GameConfig.PowerUps.CloneSideAngleDegrees);
-        float angle = index % 2 == 0 ? side : -side;
-        int ring = (index / 2) + 1;
-        Vector2 direction = CollisionMath.Rotate(aimDirection, angle);
-        return playerPosition + (direction * (GameConfig.PowerUps.CloneOffsetDistance * ring));
-    }
+    /// <summary>Target position of clone <paramref name="index"/>: its slot direction from the player, at its ring distance.</summary>
+    public static Vector2 GetSlotPosition(int index, Vector2 playerPosition, Vector2 aimDirection) =>
+        playerPosition + (CloneSlots.GetDirection(aimDirection, index) * CloneSlots.GetDistance(index));
 
     /// <summary>Matches the clone count to the player's modifiers and moves each clone toward its slot.</summary>
     public void Update(Player player, float deltaTime)
@@ -55,16 +55,32 @@ public sealed class CloneSystem
 
         for (int i = 0; i < ActiveCount; i++)
         {
-            Clone clone = _clones[i];
-            Vector2 target = GetSlotPosition(i, player.Position, player.AimDirection);
-            if (!clone.IsPlaced)
-            {
-                clone.Position = player.Position;
-                clone.IsPlaced = true;
-            }
-
-            clone.Position = Vector2.Lerp(clone.Position, target, t);
+            UpdateClone(_clones[i], i, player, t);
         }
+    }
+
+    private static void UpdateClone(Clone clone, int index, Player player, float t)
+    {
+        Vector2 fireDirection = CloneSlots.GetDirection(player.AimDirection, index);
+        float targetAngle = MathF.Atan2(fireDirection.Y, fireDirection.X);
+
+        if (!clone.IsPlaced)
+        {
+            clone.Position = player.Position;
+            clone.PlacementAngle = targetAngle;
+            clone.IsPlaced = true;
+        }
+        else
+        {
+            clone.PlacementAngle = MathHelper.WrapAngle(
+                clone.PlacementAngle + (MathHelper.WrapAngle(targetAngle - clone.PlacementAngle) * t));
+        }
+
+        var placement = new Vector2(MathF.Cos(clone.PlacementAngle), MathF.Sin(clone.PlacementAngle));
+        Vector2 target = player.Position + (placement * CloneSlots.GetDistance(index));
+        clone.Position = Vector2.Lerp(clone.Position, target, t);
+        clone.FacingLeft = FacingRules.ResolveFacingLeft(
+            clone.FacingLeft, fireDirection.X, GameConfig.Sprites.PlayerFacingDeadZone);
     }
 
     /// <summary>Removes every clone (new run).</summary>
@@ -74,6 +90,8 @@ public sealed class CloneSystem
         {
             _clones[i].IsPlaced = false;
             _clones[i].Position = Vector2.Zero;
+            _clones[i].PlacementAngle = 0f;
+            _clones[i].FacingLeft = false;
         }
 
         ActiveCount = 0;

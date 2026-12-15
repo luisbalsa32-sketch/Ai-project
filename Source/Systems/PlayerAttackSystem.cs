@@ -7,7 +7,8 @@ namespace AIGame.Systems;
 
 /// <summary>
 /// Auto-fire: shoots toward the player's aim at the effective attack rate, as a fan when there are extra projectiles.
-/// Every clone fires the same fan at the same moment, from its own position, in the opposite direction.
+/// Every clone fires the same fan at the same moment, from its own position, centred on its own slot direction
+/// (CloneSlots), computed from the current aim, never from the clone's smoothed position.
 /// </summary>
 public sealed class PlayerAttackSystem
 {
@@ -63,13 +64,12 @@ public sealed class PlayerAttackSystem
             return;
         }
 
-        Vector2 cloneDirection = CollisionMath.Rotate(
-            player.AimDirection, MathHelper.ToRadians(GameConfig.PowerUps.CloneFireAngleDegrees));
         float cloneDamage = damage * GameConfig.PowerUps.CloneDamageMultiplier;
 
         for (int i = 0; i < _clones.ActiveCount; i++)
         {
-            FireFan(_clones.GetActive(i).Position, cloneDirection, projectileCount, cloneDamage, player);
+            Vector2 direction = CloneSlots.GetDirection(player.AimDirection, i);
+            FireFan(_clones.GetActive(i).Position, direction, projectileCount, cloneDamage, player);
         }
     }
 
