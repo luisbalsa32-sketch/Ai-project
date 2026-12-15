@@ -164,7 +164,8 @@ F1-F5 add a Fire Rate / Damage / Extra Projectile / Clone / Regeneration stack. 
 Z / X / C spawn an Orc / Demon / Dragon at the mouse. V spawns a ring of Orcs. B toggles god mode. K kills all enemies (not Lethora).
 G toggles sprites / placeholders. O draws the collider circles of the player and the enemies.
 T toggles the character animations (off = frame 0). Y cycles slow motion (1x, 0.5x, 0.25x, 0.1x; gameplay deltaTime only). U shows each enemy's animator state and frame index.
-Free letters for future debug keys: E, F, I. Game keys (never reuse): W, A, S, D, R, Q, Esc, Enter (Alt+Enter = fullscreen).
+I advances to the next phase now (clears the field, then the normal phase change; not in the boss phase).
+Free letters for future debug keys: E, F. Game keys (never reuse): W, A, S, D, R, Q, Esc, Enter (Alt+Enter = fullscreen).
 N ends the current phase timer. M jumps to the boss phase. J damages Lethora. H sets Lethora to low HP.
 PageDown forces Game Over, PageUp forces Victory. F11 hides the HUD. F12 shows the debug overlay (frame time, FPS, GC counts, KB allocated per second, counts).
 L toggles the verbose log (every hit and death). P toggles the stress test (enemy cap, 5 clones, extra projectiles, fire-rate and damage stacks, god mode).

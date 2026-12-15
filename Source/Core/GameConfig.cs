@@ -459,6 +459,9 @@ public static class GameConfig
 
         /// <summary>Debug builds only: show each enemy's animator state and frame index.</summary>
         public const Keys DebugToggleAnimatorLabels = Keys.U;
+
+        /// <summary>Debug builds only: go to the next phase now (clears the field, then the normal phase change).</summary>
+        public const Keys DebugAdvancePhase = Keys.I;
     }
 
     /// <summary>Random number generation. One seedable Random is created at startup and injected.</summary>

@@ -202,6 +202,11 @@ public sealed class DebugTools
         {
             JumpToBossPhase();
         }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugAdvancePhase))
+        {
+            AdvanceOnePhase();
+        }
     }
 
     private void HandleBossKeys()
@@ -221,6 +226,20 @@ public sealed class DebugTools
         {
             boss.SetHpFraction(GameConfig.Boss.DebugHpFraction);
         }
+    }
+
+    // Through the normal flow, one step: clear the field and end the current phase, so PhaseManager starts the next one
+    // (HP refill, power-up reset; entering Boss raises OnBossPhaseStarted). Does nothing in the boss phase.
+    private void AdvanceOnePhase()
+    {
+        if (_phases.CurrentPhase == PhaseId.Boss)
+        {
+            return;
+        }
+
+        _enemies.KillAll();
+        _phases.SkipToWaitingForClear();
+        _phases.Update(0f, _enemies.AliveCount);
     }
 
     // Through the normal flow: clear the field, then end each remaining phase so PhaseManager advances one phase at a
