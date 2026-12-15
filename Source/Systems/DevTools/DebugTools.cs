@@ -4,6 +4,7 @@ using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
 using AIGame.Input;
+using AIGame.Rendering;
 using AIGame.UI;
 using AIGame.UI.DevTools;
 using Microsoft.Xna.Framework;
@@ -55,7 +56,8 @@ public sealed class DebugTools
         PowerUpSystem powerUps,
         PickupSystem pickups,
         DropSystem drops,
-        BossController boss)
+        BossController boss,
+        SpriteLoadReport spriteReport)
     {
         _stateMachine = stateMachine;
         _input = input;
@@ -66,7 +68,7 @@ public sealed class DebugTools
         _spawner = new DebugEnemySpawner(enemies, random);
         _powerUpTools = new DebugPowerUpTools(powerUps, pickups, drops);
         _phaseInfo = new DebugPhaseInfo(setWindowTitle, phases, spawnDirector, groups, enemies, player, powerUps, pickups, boss);
-        _overlay = new DebugOverlay(font, phases, enemies, projectiles, enemyProjectiles, pickups, groups);
+        _overlay = new DebugOverlay(font, phases, enemies, projectiles, enemyProjectiles, pickups, groups, spriteReport);
         _stress = new DebugStressTest(enemies, powerUps, random);
         _colliders = new DebugColliderOverlay(pixel, player, enemies);
         _animatorLabels = new DebugAnimatorLabels(font, enemies);

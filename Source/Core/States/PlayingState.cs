@@ -147,7 +147,7 @@ public sealed class PlayingState : IGameState
 #if DEBUG
         _debug = new DebugTools(
             stateMachine, input, font, textures.Pixel, random, setWindowTitle, _player, _clones, _phases, _spawnDirector, _groups,
-            _enemies, _projectiles, _enemyProjectiles, _powerUps, _pickups, _drops, _boss);
+            _enemies, _projectiles, _enemyProjectiles, _powerUps, _pickups, _drops, _boss, sprites.LoadReport);
 #endif
 
         StartNewRun();

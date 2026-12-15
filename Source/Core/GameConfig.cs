@@ -53,8 +53,8 @@ public static class GameConfig
         /// <summary>Folder under the output directory.</summary>
         public const string Folder = "Assets/Sprites";
 
-        /// <summary>Extensions tried in order for each file name (the art comes as PNG and JPEG).</summary>
-        public static readonly string[] Extensions = { ".png", ".jpeg", ".jpg" };
+        /// <summary>Extensions tried in order for each file name, case-insensitively (the art comes as PNG and JPEG).</summary>
+        public static readonly string[] Extensions = { ".png", ".jpg", ".jpeg" };
 
         /// <summary>File names (without extension) indexed by Element.</summary>
         public static readonly string[] PlayerFiles = { "mage_arcane", "mage_fire", "mage_lightning" };
@@ -70,6 +70,25 @@ public static class GameConfig
         public const string BossFile = "lethora";
 
         public static readonly string[] GroundFiles = { "ground_01", "ground_02", "ground_03", "ground_04" };
+
+        /// <summary>Every asset the game expects (17): mages, regular enemies, Lethora and the ground tiles. Used for the load summary.</summary>
+        public static readonly string[] ExpectedAssets = BuildExpectedAssets();
+
+        /// <summary>Debug overlay prefix for each sprite that is missing or failed to load.</summary>
+        public const string MissingSpriteWarning = "MISSING SPRITE: ";
+
+        private static string[] BuildExpectedAssets()
+        {
+            var names = new System.Collections.Generic.List<string>(PlayerFiles);
+            foreach (string[] files in EnemyFiles)
+            {
+                names.AddRange(files);
+            }
+
+            names.Add(BossFile);
+            names.AddRange(GroundFiles);
+            return names.ToArray();
+        }
 
         /// <summary>
         /// Height (virtual pixels), vertical draw offset and shadow of each character. The shadow is a soft ellipse
@@ -948,6 +967,9 @@ public static class GameConfig
         public const float CloneDirectionLineAlpha = 0.8f;
 
         /// <summary>Summon overlay (shown with the collider overlay): spawn-marker lifetime, size and colors.</summary>
+        /// <summary>Color of the MISSING SPRITE warnings (Debug builds, bottom-right).</summary>
+        public static readonly Color MissingSpriteColor = new(255, 90, 90);
+
         public const float SummonMarkerDuration = 3f;
         public const int SummonMarkerSize = 3;
         public static readonly Color SummonRingColor = new(200, 120, 255);

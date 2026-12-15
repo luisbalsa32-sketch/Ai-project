@@ -4,6 +4,7 @@ using AIGame.Core.Enums;
 using AIGame.Core.States;
 using AIGame.Input;
 using AIGame.Rendering;
+using AIGame.Rendering.ImageProcessing;
 using AIGame.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -16,6 +17,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
     private readonly GraphicsDeviceManager _graphics;
     private readonly InputManager _input = new();
     private readonly GameStateMachine _stateMachine = new();
+    private readonly IImageDecoder _imageDecoder;
 
     private SpriteBatch _spriteBatch = null!;
     private PlaceholderTextures _textures = null!;
@@ -27,8 +29,11 @@ public class Game1 : Microsoft.Xna.Framework.Game
         GameConfig.Display.VirtualWidth * GameConfig.Display.InitialWindowScale,
         GameConfig.Display.VirtualHeight * GameConfig.Display.InitialWindowScale);
 
-    public Game1()
+    /// <summary>Creates the game; <paramref name="imageDecoder"/> is the platform's CPU image decoder for the sprite files.</summary>
+    public Game1(IImageDecoder imageDecoder)
     {
+        ArgumentNullException.ThrowIfNull(imageDecoder);
+        _imageDecoder = imageDecoder;
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = GameConfig.Display.VirtualWidth * GameConfig.Display.InitialWindowScale,
@@ -51,7 +56,9 @@ public class Game1 : Microsoft.Xna.Framework.Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _textures = new PlaceholderTextures(GraphicsDevice);
-        _sprites = new SpriteLibrary(GraphicsDevice);
+        // The sprite library is fully loaded here, before RegisterStates creates any state, system or renderer that
+        // uses it. Renderers look sprites up from it on every draw; nothing keeps a Sprite of its own.
+        _sprites = new SpriteLibrary(GraphicsDevice, _imageDecoder);
         _font = new BitmapFont(GraphicsDevice);
         _renderer = new VirtualResolutionRenderer(GraphicsDevice, GameConfig.Display.VirtualWidth, GameConfig.Display.VirtualHeight);
         UpdateRendererDestination();

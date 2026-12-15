@@ -1,6 +1,7 @@
 #if DEBUG
 using System;
 using AIGame.Core;
+using AIGame.Rendering;
 using AIGame.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -25,6 +26,7 @@ public sealed class DebugOverlay
     private readonly PickupSystem _pickups;
     private readonly EnemyGroupTracker _groups;
     private readonly TextBuffer _text = new();
+    private readonly string[] _missingSpriteLines;
 
     private float _windowTime;
     private int _windowFrames;
@@ -41,7 +43,8 @@ public sealed class DebugOverlay
         ProjectileSystem projectiles,
         EnemyProjectileSystem enemyProjectiles,
         PickupSystem pickups,
-        EnemyGroupTracker groups)
+        EnemyGroupTracker groups,
+        SpriteLoadReport spriteReport)
     {
         _font = font;
         _phases = phases;
@@ -51,6 +54,13 @@ public sealed class DebugOverlay
         _pickups = pickups;
         _groups = groups;
         _windowStartBytes = GC.GetAllocatedBytesForCurrentThread();
+
+        // Built once: the warnings are drawn every frame without allocating.
+        _missingSpriteLines = new string[spriteReport.Problems.Count];
+        for (int i = 0; i < _missingSpriteLines.Length; i++)
+        {
+            _missingSpriteLines[i] = (GameConfig.Sprites.MissingSpriteWarning + spriteReport.Problems[i].Name).ToUpperInvariant();
+        }
     }
 
     public bool IsVisible { get; set; }
@@ -74,9 +84,13 @@ public sealed class DebugOverlay
         _windowStartBytes = bytes;
     }
 
-    /// <summary>Draws the overlay if visible. Call inside a batch without the camera transform.</summary>
+    /// <summary>
+    /// Draws the overlay if visible, and always the MISSING SPRITE warnings (bottom-right). Call inside a batch without
+    /// the camera transform.
+    /// </summary>
     public void Draw(SpriteBatch spriteBatch)
     {
+        DrawMissingSprites(spriteBatch);
         if (!IsVisible)
         {
             return;
@@ -102,6 +116,18 @@ public sealed class DebugOverlay
         DrawLine(spriteBatch, ref y, line);
         _text.Clear().Append("INTENSITY ").AppendTenths(_phases.CurrentIntensity);
         DrawLine(spriteBatch, ref y, line);
+    }
+
+    private void DrawMissingSprites(SpriteBatch spriteBatch)
+    {
+        int right = GameConfig.Display.VirtualWidth - GameConfig.UI.Margin;
+        int line = GameConfig.UI.DebugOverlayLineHeight;
+        int y = GameConfig.Display.VirtualHeight - GameConfig.UI.Margin - (line * _missingSpriteLines.Length);
+        for (int i = 0; i < _missingSpriteLines.Length; i++)
+        {
+            _font.DrawStringRight(spriteBatch, _missingSpriteLines[i], right, y, GameConfig.DebugTools.MissingSpriteColor, shadow: true);
+            y += line;
+        }
     }
 
     private void DrawLine(SpriteBatch spriteBatch, ref int y, int line)

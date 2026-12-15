@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using AIGame.Core;
 using AIGame.Core.Enums;
@@ -22,25 +21,34 @@ public sealed class SpriteLibrary : IDisposable
     private const int ElementCount = 3;
 
     private readonly GraphicsDevice _graphicsDevice;
-    private readonly Dictionary<string, string> _filesByName = new(StringComparer.OrdinalIgnoreCase);
-    private readonly CharacterFrames?[] _players = new CharacterFrames?[ElementCount];
-    private readonly CharacterFrames?[] _clones = new CharacterFrames?[ElementCount];
+    private readonly IImageDecoder _decoder;
+    private readonly SpriteAssetLocator _locator;
+    private readonly ElementTable<CharacterFrames> _players = new();
+    private readonly ElementTable<CharacterFrames> _clones = new();
     private readonly CharacterFrames?[] _enemies = new CharacterFrames?[CharacterTypeCount * ElementCount];
     private readonly Texture2D?[] _groundTiles;
     private readonly Texture2D[][] _enemyShadows = new Texture2D[CharacterTypeCount][];
     private CharacterFrames? _boss;
 
-    /// <summary>Loads and processes every file. Missing files are logged and left as placeholders.</summary>
-    public SpriteLibrary(GraphicsDevice graphicsDevice)
+    /// <summary>
+    /// Loads and processes every file, decoding with <paramref name="decoder"/> on the CPU. A missing or failed file is
+    /// reported in <see cref="LoadReport"/> (one summary line is printed) and left as its placeholder.
+    /// </summary>
+    public SpriteLibrary(GraphicsDevice graphicsDevice, IImageDecoder decoder)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
+        ArgumentNullException.ThrowIfNull(decoder);
         _graphicsDevice = graphicsDevice;
+        _decoder = decoder;
         _groundTiles = new Texture2D?[GameConfig.Sprites.GroundFiles.Length];
+        _locator = new SpriteAssetLocator(AppContext.BaseDirectory, GameConfig.Sprites.Folder, GameConfig.Sprites.Extensions);
+        LoadReport = new SpriteLoadReport(GameConfig.Sprites.ExpectedAssets);
 
-        IndexFiles();
         LoadPlayers();
         LoadEnemies();
         LoadGround();
+        LoadReport.Complete();
+        PrintSummary(LoadReport);
 
         PlayerShadow = CreateShadows(GameConfig.Sprites.Player, GameConfig.Animation.Mage)[0];
         CloneShadow = CreateShadows(GameConfig.Sprites.Clone, GameConfig.Animation.Mage)[0];
@@ -53,6 +61,9 @@ public sealed class SpriteLibrary : IDisposable
         Aura = CreateTexture(SpriteProcessor.BuildRadialGradient(GameConfig.Animation.AuraDiameter, GameConfig.Animation.AuraColor));
     }
 
+    /// <summary>What loaded and what is missing or failed (with the reason).</summary>
+    public SpriteLoadReport LoadReport { get; }
+
     public Texture2D PlayerShadow { get; }
 
     public Texture2D CloneShadow { get; }
@@ -64,10 +75,10 @@ public sealed class SpriteLibrary : IDisposable
     public int GroundTileCount => _groundTiles.Length;
 
     /// <summary>The mage frames of an element, or null if missing.</summary>
-    public CharacterFrames? GetPlayer(Element element) => _players[(int)element];
+    public CharacterFrames? GetPlayer(Element element) => _players.Get(element);
 
     /// <summary>The smaller mage frames drawn for clones, or null if missing.</summary>
-    public CharacterFrames? GetClone(Element element) => _clones[(int)element];
+    public CharacterFrames? GetClone(Element element) => _clones.Get(element);
 
     /// <summary>The frames of an enemy type and element (Lethora is always her single set), or null if missing.</summary>
     public CharacterFrames? GetEnemy(EnemyType type, Element element) =>
@@ -90,8 +101,8 @@ public sealed class SpriteLibrary : IDisposable
 
     public void Dispose()
     {
-        DisposeAll(_players);
-        DisposeAll(_clones);
+        DisposeAll(_players.Entries);
+        DisposeAll(_clones.Entries);
         DisposeAll(_enemies);
         _boss?.Dispose();
         foreach (Texture2D? tile in _groundTiles)
@@ -120,28 +131,6 @@ public sealed class SpriteLibrary : IDisposable
         }
     }
 
-    // One directory listing, so the file names are matched case-insensitively and by any configured extension.
-    private void IndexFiles()
-    {
-        string folder = Path.Combine(AppContext.BaseDirectory, GameConfig.Sprites.Folder);
-        if (!Directory.Exists(folder))
-        {
-            DebugLog.Write($"[Sprites] WARNING: folder not found: {folder}. Every sprite uses its placeholder.");
-            return;
-        }
-
-        foreach (string extension in GameConfig.Sprites.Extensions)
-        {
-            foreach (string path in Directory.EnumerateFiles(folder))
-            {
-                if (string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase))
-                {
-                    _filesByName.TryAdd(Path.GetFileNameWithoutExtension(path), path);
-                }
-            }
-        }
-    }
-
     private void LoadPlayers()
     {
         for (int element = 0; element < ElementCount; element++)
@@ -153,8 +142,8 @@ public sealed class SpriteLibrary : IDisposable
                 continue;
             }
 
-            _players[element] = CreateFrames(prepared, GameConfig.Sprites.Player, GameConfig.Animation.Mage, name);
-            _clones[element] = CreateFrames(prepared, GameConfig.Sprites.Clone, GameConfig.Animation.Mage, name + " (clone)");
+            _players.Set((Element)element, CreateFrames(prepared, GameConfig.Sprites.Player, GameConfig.Animation.Mage, name));
+            _clones.Set((Element)element, CreateFrames(prepared, GameConfig.Sprites.Clone, GameConfig.Animation.Mage, name + " (clone)"));
         }
     }
 
@@ -194,8 +183,15 @@ public sealed class SpriteLibrary : IDisposable
                 continue;
             }
 
+            if (SpritePipeline.IsBlank(source))
+            {
+                LoadReport.MarkMissing(name, SpritePipeline.BlankImageReason);
+                continue;
+            }
+
             PixelImage tile = SpritePipeline.ScaleGround(source);
             _groundTiles[variant] = CreateTexture(tile);
+            LoadReport.MarkLoaded(name);
             DebugLog.Write($"[Sprites] {name}: {source.Width}x{source.Height} -> tile {tile.Width}x{tile.Height}");
         }
     }
@@ -210,29 +206,60 @@ public sealed class SpriteLibrary : IDisposable
 
         int sourceWidth = source.Width;
         int sourceHeight = source.Height;
-        PixelImage prepared = SpritePipeline.PrepareCharacter(source, out CharacterArtReport report);
+        if (!SpritePipeline.TryPrepareCharacter(source, out PixelImage prepared, out CharacterArtReport report, out string? failure))
+        {
+            LoadReport.MarkMissing(name, failure);
+            return null;
+        }
+
         DebugLog.Write(
             $"[Sprites] {name}: {sourceWidth}x{sourceHeight}, background "
             + (report.HadTransparency
                 ? "skipped (file has alpha)"
                 : $"removed {report.BackgroundRemoved} px + {report.EnclosedRemoved} enclosed + {report.FringeRemoved} fringe")
             + $", crop {report.CroppedWidth}x{report.CroppedHeight}");
+        LoadReport.MarkLoaded(name);
         return prepared;
     }
 
+    // Never silent: a missing file or a decode error is recorded in the report with its reason, and the caller uses
+    // the placeholder.
     private PixelImage? LoadFile(string name)
     {
-        if (!_filesByName.TryGetValue(name, out string? path))
+        if (!_locator.TryFind(name, out string path))
         {
-            DebugLog.Write($"[Sprites] WARNING: {name} not found in {GameConfig.Sprites.Folder}. Using the placeholder.");
+            string reason = _locator.FolderExists ? "file not found" : "folder not found: " + _locator.FolderPath;
+            LoadReport.MarkMissing(name, reason);
             return null;
         }
 
-        using FileStream stream = File.OpenRead(path);
-        using Texture2D decoded = Texture2D.FromStream(_graphicsDevice, stream);
-        var pixels = new Color[decoded.Width * decoded.Height];
-        decoded.GetData(pixels);
-        return new PixelImage(decoded.Width, decoded.Height, pixels);
+        try
+        {
+            return _decoder.Decode(path);
+        }
+        catch (Exception exception) when (IsDecodeFailure(exception))
+        {
+            LoadReport.MarkMissing(name, "failed to decode " + Path.GetFileName(path) + ": " + exception.Message);
+            return null;
+        }
+    }
+
+    private static bool IsDecodeFailure(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or ArgumentException or OutOfMemoryException
+            or NotSupportedException or InvalidOperationException or System.Runtime.InteropServices.ExternalException;
+
+    // One summary line after loading. Debug: Debug output (the overlay also lists each missing name). Release: standard
+    // error, only when something is missing.
+    private static void PrintSummary(SpriteLoadReport report)
+    {
+#if DEBUG
+        System.Diagnostics.Debug.WriteLine(report.FormatSummary());
+#else
+        if (report.HasProblems)
+        {
+            Console.Error.WriteLine(report.FormatSummary());
+        }
+#endif
     }
 
     private CharacterFrames CreateFrames(PixelImage prepared, SpriteSettings settings, AnimationProfile profile, string label)
