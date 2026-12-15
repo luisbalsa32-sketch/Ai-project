@@ -194,7 +194,7 @@ public static class GameConfig
     {
         public const Element StartingElement = Element.Arcane;
         public const float MoveSpeed = 140f;
-        public const float InvulnerabilityDuration = 0.5f;
+        public const float InvulnerabilityDuration = 0.3f;
         public const float ColliderRadius = 6f;
 
         public const float ProjectileSpeed = 400f;
@@ -223,7 +223,7 @@ public static class GameConfig
         // Indexed by PhaseId. The boss fight uses the Phase 3 stats.
         private static readonly PlayerPhaseStats[] StatsByPhase =
         {
-            new(MaxHp: 500, BaseDamage: 100f, AttacksPerSecond: 1f),
+            new(MaxHp: 500, BaseDamage: 150f, AttacksPerSecond: 1f),
             new(MaxHp: 700, BaseDamage: 400f, AttacksPerSecond: 1f),
             new(MaxHp: 1500, BaseDamage: 700f, AttacksPerSecond: 1f),
             new(MaxHp: 1500, BaseDamage: 700f, AttacksPerSecond: 1f),
@@ -341,7 +341,7 @@ public static class GameConfig
         public const Element Element = Enums.Element.Arcane;
 
         public static readonly EnemyStats Stats = new(
-            MaxHp: 7000, Damage: 300f, AttacksPerSecond: 1f, MoveSpeed: 50f,
+            MaxHp: 30000, Damage: 300f, AttacksPerSecond: 1f, MoveSpeed: 50f,
             MeleeRange: 0f, RangedAttackRange: 300f, RangedAttackCooldown: 0f,
             KeepDistance: 240f, KeepDistanceTolerance: Enemies.KeepDistanceTolerance, ColliderRadius: 20f);
 

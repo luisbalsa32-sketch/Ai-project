@@ -37,7 +37,7 @@ public class EnemySystemTests
         Enemy boss = enemies.SpawnBoss(Vector2.Zero)!;
 
         Assert.Equal(GameConfig.Boss.Stats, boss.Stats);
-        Assert.Equal(7000f, boss.MaxHp);
+        Assert.Equal(30000f, boss.MaxHp);
         Assert.Throws<ArgumentException>(() => enemies.Spawn(EnemyType.Lethora, Element.Arcane, Vector2.Zero));
     }
 
