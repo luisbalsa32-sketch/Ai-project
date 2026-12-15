@@ -46,13 +46,19 @@ public static class GameConfig
         public const Keys Quit = Keys.Escape;
 
         /// <summary>Debug builds only: forces Game Over from Playing.</summary>
-        public const Keys DebugForceGameOver = Keys.F11;
+        public const Keys DebugForceGameOver = Keys.PageDown;
 
         /// <summary>Debug builds only: forces Victory from Playing.</summary>
-        public const Keys DebugForceVictory = Keys.F12;
+        public const Keys DebugForceVictory = Keys.PageUp;
 
-        /// <summary>Returns to the main menu from the pause screen.</summary>
-        public const Keys ReturnToMenu = Keys.M;
+        /// <summary>Debug builds only: toggles the whole HUD.</summary>
+        public const Keys DebugToggleHud = Keys.F11;
+
+        /// <summary>Debug builds only: toggles the debug text overlay (FPS, counts, intensity).</summary>
+        public const Keys DebugToggleOverlay = Keys.F12;
+
+        /// <summary>Returns to the main menu from the pause, Game Over and Victory screens.</summary>
+        public const Keys ReturnToMenu = Keys.Q;
 
         /// <summary>Debug builds only: add one stack of FireRate / Damage / ExtraProjectile / Clone / Regeneration.</summary>
         public const Keys DebugAddFireRate = Keys.F1;
@@ -426,22 +432,6 @@ public static class GameConfig
         public static Color GetColor(PowerUpType type) => ColorByType[(int)type];
 
         public const int TypeCount = 5;
-
-        /// <summary>Temporary power-up panel (bottom-left, screen space) until the real HUD exists.</summary>
-        public const int PanelX = 8;
-        public const int PanelBottomMargin = 8;
-        public const int PanelRowHeight = 10;
-        public const int PanelIconSize = 7;
-        public const int PanelPipSize = 2;
-        public const int PanelPipGap = 1;
-
-        /// <summary>Gap between the icon and the pips, and between the pips and the timer bar.</summary>
-        public const int PanelGap = 4;
-
-        public const int PanelTimerBarWidth = 40;
-        public const int PanelTimerBarHeight = 2;
-        public static readonly Color PanelTimerBackColor = new(30, 30, 40);
-        public static readonly Color PanelTimerFillColor = new(230, 230, 240);
     }
 
     /// <summary>Enemy group spawning for the normal phases.</summary>
@@ -495,10 +485,8 @@ public static class GameConfig
         public const int WeightPerElement = 10;
         public const int DropWeightTotal = 100;
 
-        /// <summary>Timed power-up pickup: colored square with a white border.</summary>
-        public const int PowerUpDrawSize = 8;
-        public const int PowerUpBorder = 1;
-        public static readonly Color PowerUpBorderColor = Color.White;
+        /// <summary>Timed power-up pickup: the shared power-up icon frame (same as the HUD), drawn at this scale.</summary>
+        public const int PowerUpIconScale = 1;
 
         /// <summary>Type-change pickup: diamond in the element color with a black centre.</summary>
         public const int ElementDrawSize = 9;
@@ -542,22 +530,11 @@ public static class GameConfig
         public const float OrcRingRadius = 200f;
     }
 
-    /// <summary>Debug-build phase info (window title and progress bar). Unused in Release.</summary>
+    /// <summary>Debug-build phase info in the window title. Unused in Release.</summary>
     public static class DebugPhaseInfo
     {
         /// <summary>Seconds between window title refreshes (at most 4 per second).</summary>
         public const float TitleRefreshInterval = 0.25f;
-
-        public const int ProgressBarWidth = 160;
-        public const int ProgressBarHeight = 2;
-
-        /// <summary>Distance from the top of the virtual screen.</summary>
-        public const int ProgressBarTop = 2;
-
-        public static readonly Color ProgressBarBackColor = new(20, 20, 28);
-        public static readonly Color ProgressBarRunningColor = new(120, 200, 255);
-        public static readonly Color ProgressBarWaitingColor = new(255, 90, 60);
-        public static readonly Color ProgressBarBossColor = new(200, 60, 220);
     }
 
     /// <summary>Camera behaviour and background grid.</summary>
@@ -573,59 +550,201 @@ public static class GameConfig
         public static readonly Color BackgroundTileColorB = new(40, 47, 61);
     }
 
-    /// <summary>Placeholder screens and HUD.</summary>
+    /// <summary>Bitmap font, HUD layout and screens. Everything is laid out in the 640x360 virtual resolution.</summary>
     public static class UI
     {
+        // ---- General ----
         public static readonly Color LetterboxColor = Color.Black;
-        public static readonly Color MainMenuBackground = new(20, 14, 32);
-        public static readonly Color PauseOverlay = new(0, 0, 0, 160);
-        public static readonly Color GameOverBackground = new(60, 12, 16);
-        public static readonly Color VictoryBackground = new(40, 70, 24);
-        public static readonly Color VictoryTitleColor = new(255, 215, 80);
-        public static readonly Color TextColor = new(230, 230, 240);
+        public static readonly Color TextColor = new(235, 235, 245);
+        public static readonly Color DimTextColor = new(160, 160, 180);
+        public static readonly Color WarningColor = new(255, 90, 60);
+        public static readonly Color PanelColor = new(0, 0, 0, 150);
+        public static readonly Color BarBackColor = new(25, 20, 32);
+        public static readonly Color BarBorderColor = new(235, 235, 245);
 
-        public const string TitleText = "LETHORA";
-        public const string StartHintText = "PRESS ENTER";
+        /// <summary>Distance between the HUD and the edges of the virtual screen.</summary>
+        public const int Margin = 6;
+
+        /// <summary>Border of every HUD bar.</summary>
+        public const int BarBorder = 1;
+
+        /// <summary>Padding inside the semi-transparent HUD panels.</summary>
+        public const int PanelPadding = 3;
+
+        // ---- Bitmap font (5x7 glyphs) ----
+        public const int GlyphWidth = 5;
+        public const int GlyphHeight = 7;
+
+        /// <summary>Empty columns between two glyphs and empty rows between two lines, before scaling.</summary>
+        public const int GlyphSpacing = 1;
+        public const int LineSpacing = 3;
+
+        /// <summary>Drop shadow offset in virtual pixels (not scaled).</summary>
+        public const int ShadowOffset = 1;
+        public static readonly Color ShadowColor = Color.Black;
+
+        /// <summary>Longest text a reusable HUD text buffer can hold.</summary>
+        public const int TextBufferCapacity = 64;
+
+        public const int TextScale = 1;
+        public const int LargeTextScale = 2;
+        public const int HeadingScale = 3;
+        public const int TitleScale = 4;
+
+        // ---- Icons (7x7 patterns shared by the HUD and the pickups) ----
+        public const int IconPatternSize = 7;
+
+        /// <summary>Frame around a power-up icon: border and dark padding, in pattern pixels.</summary>
+        public const int IconFrameBorder = 1;
+        public const int IconFramePadding = 1;
+        public static readonly Color IconFrameBorderColor = Color.White;
+        public static readonly Color IconFrameBackColor = new(20, 18, 28);
+
+        // ---- Player HP (top-left) ----
+        public const int HpBarWidth = 120;
+        public const int HpBarHeight = 11;
+
+        /// <summary>HP bar color goes from low to mid to high as the HP ratio rises.</summary>
+        public static readonly Color HpLowColor = new(220, 50, 50);
+        public static readonly Color HpMidColor = new(240, 200, 60);
+        public static readonly Color HpHighColor = new(80, 220, 90);
+        public static readonly Color HpFlashColor = Color.White;
+
+        /// <summary>The bar alternates with the flash color at this interval while the post-hit invulnerability lasts.</summary>
+        public const float HpFlashInterval = 0.06f;
+
+        /// <summary>Gap between the HP bar and the element row below it.</summary>
+        public const int ElementRowGap = 3;
+        public const int ElementIconGap = 4;
+
+        // ---- Phase (top-centre) ----
+        public const int PhaseBarWidth = 160;
+        public const int PhaseBarHeight = 5;
+        public const int PhaseRowGap = 3;
+        public const int PhaseTimeGap = 5;
+        public static readonly Color PhaseBarColor = new(120, 200, 255);
+        public const float WaitingBlinkInterval = 0.4f;
+
+        // ---- Boss (below the phase area, only while Lethora is alive) ----
+        public const int BossAreaTop = 40;
+        public const int BossBarWidth = 220;
+        public const int BossBarHeight = 9;
+        public const int BossRowGap = 3;
+
+        // ---- Power-up panel (bottom-left) ----
+        public const int PowerUpRowHeight = 13;
+
+        /// <summary>Columns of a power-up row, measured from the left of the row.</summary>
+        public const int PowerUpNameColumn = 15;
+        public const int PowerUpStackColumn = 79;
+        public const int PowerUpTimeColumn = 101;
+        public const int PowerUpBarColumn = 128;
+        public const int PowerUpBarWidth = 30;
+        public const int PowerUpBarHeight = 3;
+        public static readonly Color PowerUpBarColor = new(235, 235, 245);
+
+        /// <summary>A row blinks while its oldest stack has less than this many seconds left.</summary>
+        public const float PowerUpWarningTime = 5f;
+        public const float PowerUpBlinkInterval = 0.25f;
+
+        /// <summary>Opacity of a blinking HUD row in its dim half.</summary>
+        public const float DimmedAlpha = 0.35f;
+
+        // ---- Announcements (centre) and pickup labels (left) ----
+        public const int AnnouncementY = 116;
+        public const int AnnouncementScale = 3;
+        public const float AnnouncementDuration = 2.5f;
+        public const float AnnouncementFadeIn = 0.3f;
+        public const float AnnouncementFadeOut = 0.6f;
+
+        /// <summary>Big announcements waiting to be shown; when full the oldest waiting one is dropped.</summary>
+        public const int AnnouncementQueueCapacity = 4;
+        public static readonly Color AnnouncementColor = new(255, 230, 140);
+
+        public const int PickupLabelTop = 40;
+        public const int PickupLabelRowHeight = 10;
+        public const int PickupLabelCapacity = 3;
+        public const float PickupLabelDuration = 2f;
+        public const float PickupLabelFadeOut = 0.5f;
+
+        // ---- Screens ----
+        public const string GameTitle = "MAGE SURVIVORS";
+        public const int TitleY = 80;
+        public const float TitleBobAmplitude = 3f;
+        public const float TitleBobSpeed = 2f;
+
+        /// <summary>Seconds for the title color to pulse through the three element colors.</summary>
+        public const float TitleColorCycle = 4.5f;
+        public const float PromptBlinkInterval = 0.5f;
+        public const int MenuPromptY = 170;
+        public const int MenuControlsY = 220;
+        public const int MenuLineHeight = 12;
+        public static readonly Vector2 MenuScrollSpeed = new(14f, 7f);
+        public static readonly Color MenuOverlay = new(10, 6, 20, 120);
+
+        public const string StartPromptText = "PRESS ENTER TO START";
+        public static readonly string[] ControlLines = { "WASD - MOVE", "MOUSE - AIM (AUTO FIRE)", "ESC - PAUSE" };
+
+        public static readonly Color PauseOverlay = new(0, 0, 0, 170);
+        public const int ScreenTitleY = 90;
+        public const int ScreenOptionsY = 150;
         public const string PausedText = "PAUSED";
+        public const string ResumeOptionText = "ESC - RESUME";
+        public const string MenuOptionText = "Q - MAIN MENU";
+        public const string RestartOptionText = "PRESS R TO RESTART";
+
+        public static readonly Color GameOverOverlay = new(70, 8, 12, 215);
+        public static readonly Color GameOverTitleColor = new(255, 80, 80);
         public const string GameOverText = "GAME OVER";
-        public const string VictoryText = "VICTORY";
-        public const string RestartHintText = "PRESS R";
-        public const string PauseHintText = "ESC RESUME   M MENU";
 
-        /// <summary>Size in virtual pixels of one cell of the block font.</summary>
-        public const int TitleCellSize = 8;
-        public const int HeadingCellSize = 5;
-        public const int HintCellSize = 2;
+        public static readonly Color VictoryOverlay = new(45, 70, 20, 215);
+        public static readonly Color VictoryTitleColor = new(255, 215, 80);
+        public const string VictoryText = "LETHORA DEFEATED";
 
-        /// <summary>Vertical gap between a heading and its hint, in virtual pixels.</summary>
-        public const int HintGap = 24;
+        public const int StatsY = 140;
+        public const int StatsLineHeight = 12;
+        public const int StatsOptionsGap = 14;
 
+        /// <summary>Game Over and Victory ignore input for this long, so a held key does not skip them.</summary>
+        public const float EndScreenInputDelay = 0.5f;
+
+        // ---- Texts ----
+        /// <summary>Indexed by PhaseId.</summary>
+        public static readonly string[] PhaseNames = { "PHASE 1", "PHASE 2", "PHASE 3", "BOSS" };
+        public static readonly string[] PhaseClearedTexts = { "PHASE 1 CLEARED", "PHASE 2 CLEARED", "PHASE 3 CLEARED", "BOSS CLEARED" };
+
+        /// <summary>Indexed by Element.</summary>
+        public static readonly string[] ElementNames = { "ARCANE", "FIRE", "LIGHTNING" };
+        public static readonly string[] ElementPickupLabels = { "ELEMENT: ARCANE", "ELEMENT: FIRE", "ELEMENT: LIGHTNING" };
+
+        /// <summary>Indexed by PowerUpType.</summary>
+        public static readonly string[] PowerUpNames = { "FIRE RATE", "DAMAGE", "EXTRA SHOT", "CLONE", "REGEN" };
+        public static readonly string[] PowerUpPickupLabels = { "+ FIRE RATE", "+ DAMAGE", "+ EXTRA SHOT", "+ CLONE", "+ REGEN" };
+
+        public const string BossName = "LETHORA";
+        public const string BossStartText = "LETHORA APPROACHES";
+        public const string BossDefeatedText = "LETHORA DEFEATED";
+        public const string DefeatAllText = "DEFEAT ALL ENEMIES";
+        public const string EnemiesLeftText = "ENEMIES LEFT ";
+        public const string NextWaveText = "NEXT WAVE IN ";
+        public const string WaveText = "WAVE: ";
+        public const string HpSeparatorText = " / ";
+        public const string StackPrefixText = "x";
+
+        public const string StatTimeText = "TIME SURVIVED  ";
+        public const string StatPhaseText = "PHASE REACHED  ";
+        public const string StatKillsText = "ENEMIES KILLED  ";
+        public const string StatWavesText = "BOSS WAVES  ";
+        public const string StatStackText = "HIGHEST STACK  x";
+
+        // ---- World markers ----
         /// <summary>Cross drawn at the mouse world position (odd size keeps it centred).</summary>
         public const int CrosshairSize = 7;
         public const int CrosshairThickness = 1;
         public static readonly Color CrosshairColor = new(240, 240, 250);
 
-        /// <summary>Temporary player HP bar (top-left, screen space) until the real HUD exists.</summary>
-        public const int PlayerHpBarX = 8;
-        public const int PlayerHpBarY = 8;
-        public const int PlayerHpBarWidth = 120;
-        public const int PlayerHpBarHeight = 8;
-        public const int PlayerHpBarBorder = 1;
-        public static readonly Color PlayerHpBarBorderColor = new(230, 230, 240);
-        public static readonly Color PlayerHpBarBackColor = new(40, 16, 20);
-        public static readonly Color PlayerHpBarFillColor = new(80, 220, 90);
-
-        /// <summary>Square in the player's element color, right of the HP bar.</summary>
-        public const int ElementIndicatorSize = 8;
-        public const int ElementIndicatorGap = 4;
-
-        /// <summary>Temporary boss HP bar (top centre, screen space, below the debug phase bar) while Lethora is alive.</summary>
-        public const int BossHpBarWidth = 200;
-        public const int BossHpBarHeight = 6;
-        public const int BossHpBarY = 8;
-        public const int BossHpBarBorder = 1;
-        public static readonly Color BossHpBarBorderColor = new(230, 230, 240);
-        public static readonly Color BossHpBarBackColor = new(30, 10, 40);
-        public static readonly Color BossHpBarFillColor = new(170, 60, 230);
+        // ---- Debug overlay (Debug builds only) ----
+        public const int DebugOverlayLineHeight = 10;
+        public static readonly Color DebugOverlayColor = new(140, 255, 140);
     }
 }

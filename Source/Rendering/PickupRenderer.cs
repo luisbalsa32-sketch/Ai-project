@@ -3,23 +3,26 @@ using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
 using AIGame.Systems;
+using AIGame.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Rendering;
 
 /// <summary>
-/// Draws pickups: timed power-ups as a colored square with a white border, type-changes as a diamond in the
+/// Draws pickups: timed power-ups as the framed icon shared with the HUD (same icon and color), type-changes as a diamond in the
 /// element color with a black centre. Pickups blink near the end of their lifetime and are culled to the view.
 /// </summary>
 public sealed class PickupRenderer
 {
     private readonly Texture2D _pixel;
+    private readonly PowerUpIcons _icons;
 
-    /// <summary>Creates the renderer using a 1x1 white texture.</summary>
-    public PickupRenderer(Texture2D pixel)
+    /// <summary>Creates the renderer using a 1x1 white texture and the icons shared with the HUD.</summary>
+    public PickupRenderer(Texture2D pixel, PowerUpIcons icons)
     {
         _pixel = pixel;
+        _icons = icons;
     }
 
     /// <summary>Draws the pickups. Call inside a camera-transformed batch.</summary>
@@ -57,18 +60,14 @@ public sealed class PickupRenderer
 
     private void DrawPowerUp(SpriteBatch spriteBatch, Pickup pickup, Rectangle visibleWorld)
     {
-        Rectangle bounds = CenteredSquare(pickup.Position, GameConfig.Pickups.PowerUpDrawSize);
+        int scale = GameConfig.Pickups.PowerUpIconScale;
+        Rectangle bounds = CenteredSquare(pickup.Position, PowerUpIcons.FramedSize(scale));
         if (!visibleWorld.Intersects(bounds))
         {
             return;
         }
 
-        int border = GameConfig.Pickups.PowerUpBorder;
-        spriteBatch.Draw(_pixel, bounds, GameConfig.Pickups.PowerUpBorderColor);
-        spriteBatch.Draw(
-            _pixel,
-            new Rectangle(bounds.X + border, bounds.Y + border, bounds.Width - (2 * border), bounds.Height - (2 * border)),
-            GameConfig.PowerUps.GetColor(pickup.Content.PowerUp));
+        _icons.DrawPowerUp(spriteBatch, pickup.Content.PowerUp, bounds.Location, scale);
     }
 
     // A diamond made of one horizontal strip per row, widest in the middle.

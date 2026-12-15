@@ -53,6 +53,8 @@ public class GameStateMachineTests
     [InlineData(GameState.Playing, GameState.Victory)]
     [InlineData(GameState.GameOver, GameState.Playing)]
     [InlineData(GameState.Victory, GameState.Playing)]
+    [InlineData(GameState.GameOver, GameState.MainMenu)]
+    [InlineData(GameState.Victory, GameState.MainMenu)]
     public void ChangeState_AllowedTransition_ExitsOldAndEntersNew(GameState from, GameState to)
     {
         var (machine, states) = CreateStarted(from);

@@ -4,16 +4,20 @@ using AIGame.Entities;
 using AIGame.Input;
 using AIGame.Rendering;
 using AIGame.Systems;
+using AIGame.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 #if DEBUG
-using AIGame.Rendering.DevTools;
 using AIGame.Systems.DevTools;
+using AIGame.UI.DevTools;
 #endif
 
 namespace AIGame.Core.States;
 
-/// <summary>The run itself: movement, camera, aiming, auto-fire, enemies, power-ups, pickups, projectiles and collisions.</summary>
+/// <summary>
+/// The run itself: movement, camera, aiming, auto-fire, enemies, power-ups, pickups, projectiles, collisions, the
+/// HUD, announcements and run stats.
+/// </summary>
 public sealed class PlayingState : IGameState
 {
     private readonly GameStateMachine _stateMachine;
@@ -54,16 +58,15 @@ public sealed class PlayingState : IGameState
     private readonly EnemyRenderer _enemyRenderer;
     private readonly EnemyProjectileRenderer _enemyProjectileRenderer;
     private readonly CrosshairRenderer _crosshairRenderer;
-    private readonly PlayerHealthBarRenderer _healthBarRenderer;
-    private readonly ElementIndicatorRenderer _elementIndicatorRenderer;
-    private readonly PowerUpPanelRenderer _powerUpPanelRenderer;
-    private readonly BossHealthBarRenderer _bossHealthBarRenderer;
+    private readonly AnnouncementQueue _announcements;
+    private readonly HudRenderer _hud;
 
 #if DEBUG
     private readonly DebugEnemySpawner _debugSpawner;
     private readonly DebugPowerUpTools _debugPowerUps;
     private readonly DebugPhaseInfo _debugPhaseInfo;
-    private readonly PhaseProgressBarRenderer _phaseBarRenderer;
+    private readonly DebugOverlay _debugOverlay;
+    private bool _isHudHidden;
 #endif
 
     private Vector2 _mouseWorld;
@@ -75,10 +78,12 @@ public sealed class PlayingState : IGameState
         GameStateMachine stateMachine,
         InputManager input,
         PlaceholderTextures textures,
+        BitmapFont font,
         VirtualResolutionRenderer virtualRenderer,
         Random random,
         Action<string> setWindowTitle)
     {
+        ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(setWindowTitle);
 
@@ -101,26 +106,26 @@ public sealed class PlayingState : IGameState
         _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
         _drops = new DropSystem(_enemies, _phases, _pickups, random);
         _boss = new BossController(_phases, _enemies, _groupSpawner, _drops);
+        Stats = new RunStats(_phases, _enemies, _powerUps, _boss);
+        _announcements = new AnnouncementQueue(_phases, _powerUps, _boss);
 
+        var icons = new PowerUpIcons(textures.Pixel);
         _gridRenderer = new WorldGridRenderer(textures.Pixel);
         _playerRenderer = new PlayerRenderer(textures.Pixel);
         _cloneRenderer = new CloneRenderer(textures.Pixel);
-        _pickupRenderer = new PickupRenderer(textures.Pixel);
+        _pickupRenderer = new PickupRenderer(textures.Pixel, icons);
         _projectileRenderer = new ProjectileRenderer(textures.Pixel);
         _enemyRenderer = new EnemyRenderer(textures.Pixel);
         _enemyProjectileRenderer = new EnemyProjectileRenderer(textures.Pixel);
         _crosshairRenderer = new CrosshairRenderer(textures.Pixel);
-        _healthBarRenderer = new PlayerHealthBarRenderer(textures.Pixel);
-        _elementIndicatorRenderer = new ElementIndicatorRenderer(textures.Pixel);
-        _powerUpPanelRenderer = new PowerUpPanelRenderer(textures.Pixel);
-        _bossHealthBarRenderer = new BossHealthBarRenderer(textures.Pixel);
+        _hud = new HudRenderer(textures.Pixel, font, icons, _player, _phases, _enemies, _boss, _powerUps, _announcements);
 
 #if DEBUG
         _debugSpawner = new DebugEnemySpawner(_enemies, random);
         _debugPowerUps = new DebugPowerUpTools(_powerUps, _pickups, _drops);
         _debugPhaseInfo = new DebugPhaseInfo(
             setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups, _boss);
-        _phaseBarRenderer = new PhaseProgressBarRenderer(textures.Pixel);
+        _debugOverlay = new DebugOverlay(font, _phases, _enemies, _projectiles, _enemyProjectiles, _pickups, _groups);
 #endif
 
         StartNewRun();
@@ -128,10 +133,14 @@ public sealed class PlayingState : IGameState
 
     public GameState Id => GameState.Playing;
 
+    /// <summary>Statistics of the current run (read by the Game Over and Victory screens).</summary>
+    public RunStats Stats { get; }
+
     /// <summary>
     /// Resets every run object for a fresh run: player, camera, cooldown, phases, spawn director, boss controller,
-    /// groups, enemies, power-ups, clones, pickups, drops and both kinds of projectiles. Called before entering from
-    /// the main menu or on restart, but not when resuming from pause.
+    /// groups, enemies, power-ups, clones, pickups, drops, both kinds of projectiles, stats, announcements and the
+    /// HUD. Called before entering from the main menu, on restart and when returning to the menu, but not when
+    /// resuming from pause.
     /// </summary>
     public void StartNewRun()
     {
@@ -151,6 +160,9 @@ public sealed class PlayingState : IGameState
         _drops.Reset();
         _playerAttack.Reset();
         _collisionGrid.Clear();
+        Stats.Reset();
+        _announcements.StartRun();
+        _hud.Reset();
 #if DEBUG
         _debugPhaseInfo.Reset();
 #endif
@@ -215,8 +227,14 @@ public sealed class PlayingState : IGameState
         // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
         _enemies.RemoveDead();
 
+        // HUD-side timers: only advanced here, so they freeze while paused.
+        Stats.Update(deltaTime);
+        _announcements.Update(deltaTime);
+        _hud.Update(deltaTime);
+
 #if DEBUG
         _debugPhaseInfo.Update(deltaTime);
+        _debugOverlay.Update(deltaTime);
 #endif
 
         // Player death is checked first, so a frame where both happen is a Game Over, never a Victory.
@@ -235,7 +253,27 @@ public sealed class PlayingState : IGameState
     private void LogVictory() =>
         System.Diagnostics.Debug.WriteLine($"[Boss] victory: Lethora dead and the field is clear ({_boss.GroupsSummoned} groups summoned)");
 
+    /// <summary>Draws the world and the HUD.</summary>
     public void Draw(SpriteBatch spriteBatch)
+    {
+        DrawWorld(spriteBatch);
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+#if DEBUG
+        if (!_isHudHidden)
+        {
+            _hud.Draw(spriteBatch);
+        }
+
+        _debugOverlay.Draw(spriteBatch);
+#else
+        _hud.Draw(spriteBatch);
+#endif
+        spriteBatch.End();
+    }
+
+    /// <summary>Draws the world only (camera space); the end screens draw it frozen under their overlay.</summary>
+    public void DrawWorld(SpriteBatch spriteBatch)
     {
         Rectangle visibleWorld = _camera.VisibleWorldBounds;
 
@@ -248,16 +286,6 @@ public sealed class PlayingState : IGameState
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
         _crosshairRenderer.Draw(spriteBatch, _mouseWorld);
-        spriteBatch.End();
-
-        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-        _healthBarRenderer.Draw(spriteBatch, _player);
-        _elementIndicatorRenderer.Draw(spriteBatch, _player);
-        _powerUpPanelRenderer.Draw(spriteBatch, _powerUps);
-        _bossHealthBarRenderer.Draw(spriteBatch, _boss);
-#if DEBUG
-        _phaseBarRenderer.Draw(spriteBatch, _phases);
-#endif
         spriteBatch.End();
     }
 
@@ -281,6 +309,16 @@ public sealed class PlayingState : IGameState
         {
             _stateMachine.ChangeState(GameState.Victory);
             return true;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleHud))
+        {
+            _isHudHidden = !_isHudHidden;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleOverlay))
+        {
+            _debugOverlay.IsVisible = !_debugOverlay.IsVisible;
         }
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugSkipPhase))

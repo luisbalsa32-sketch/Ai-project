@@ -45,6 +45,9 @@ public sealed class BossController
         Reset();
     }
 
+    /// <summary>Raised once when Lethora dies, after her guaranteed drop has spawned.</summary>
+    public event Action? OnBossDefeated;
+
     /// <summary>Lethora while she is alive; null before she spawns and after she dies.</summary>
     public Enemy? Boss { get; private set; }
 
@@ -194,6 +197,7 @@ public sealed class BossController
 
         _drops.SpawnGuaranteedDrop(position);
         LogGuaranteedDrop(position);
+        OnBossDefeated?.Invoke();
     }
 
     [Conditional("DEBUG")]

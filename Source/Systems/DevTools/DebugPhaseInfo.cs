@@ -60,7 +60,7 @@ public sealed class DebugPhaseInfo
 
         _timeUntilRefresh = GameConfig.DebugPhaseInfo.TitleRefreshInterval;
         _setWindowTitle(
-            $"{GameConfig.UI.TitleText} | {_phases.CurrentPhase} {_phases.State} | left {_phases.TimeRemaining:0.0}s | " +
+            $"{GameConfig.UI.GameTitle} | {_phases.CurrentPhase} {_phases.State} | left {_phases.TimeRemaining:0.0}s | " +
             $"intensity {_phases.CurrentIntensity:0.0} | groups {_groups.ActiveCount} active / {_groups.TrackedCount} tracked | " +
             $"enemies {_enemies.AliveCount} | group size {_director.CurrentGroupSize} | element {_player.Element} | " +
             $"stacks FR{Stacks(PowerUpType.FireRate)} DMG{Stacks(PowerUpType.Damage)} XP{Stacks(PowerUpType.ExtraProjectile)} " +

@@ -2,12 +2,16 @@ using System;
 using AIGame.Core.Enums;
 using AIGame.Input;
 using AIGame.Rendering;
+using AIGame.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Core.States;
 
-/// <summary>Title screen. Enter starts a new run; Escape quits.</summary>
+/// <summary>
+/// Title screen over the slowly scrolling world grid: a bobbing, color-pulsing title, a blinking start prompt and
+/// the controls. Enter starts a new run; Escape quits.
+/// </summary>
 public sealed class MainMenuState : IGameState
 {
     private static readonly Color[] TitlePalette =
@@ -20,16 +24,26 @@ public sealed class MainMenuState : IGameState
     private readonly GameStateMachine _stateMachine;
     private readonly InputManager _input;
     private readonly PlaceholderTextures _textures;
+    private readonly BitmapFont _font;
+    private readonly WorldGridRenderer _grid;
     private readonly PlayingState _playing;
     private readonly Action _quitGame;
+    private float _elapsed;
 
     /// <summary>Creates the main menu.</summary>
     public MainMenuState(
-        GameStateMachine stateMachine, InputManager input, PlaceholderTextures textures, PlayingState playing, Action quitGame)
+        GameStateMachine stateMachine,
+        InputManager input,
+        PlaceholderTextures textures,
+        BitmapFont font,
+        PlayingState playing,
+        Action quitGame)
     {
         _stateMachine = stateMachine;
         _input = input;
         _textures = textures;
+        _font = font;
+        _grid = new WorldGridRenderer(textures.Pixel);
         _playing = playing;
         _quitGame = quitGame;
     }
@@ -46,6 +60,8 @@ public sealed class MainMenuState : IGameState
 
     public void Update(float deltaTime)
     {
+        _elapsed += deltaTime;
+
         if (_input.IsKeyPressed(GameConfig.Controls.Start))
         {
             _playing.StartNewRun();
@@ -61,16 +77,54 @@ public sealed class MainMenuState : IGameState
     {
         const int width = GameConfig.Display.VirtualWidth;
         const int height = GameConfig.Display.VirtualHeight;
-        int titleHeight = BlockText.MeasureHeight(GameConfig.UI.TitleCellSize);
-        int titleY = (height - titleHeight) / 2;
-        int hintY = titleY + titleHeight + GameConfig.UI.HintGap;
+        const int centerX = width / 2;
+
+        DrawScrollingGrid(spriteBatch);
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-        spriteBatch.Draw(_textures.Pixel, new Rectangle(0, 0, width, height), GameConfig.UI.MainMenuBackground);
-        BlockText.DrawCenteredMulticolor(
-            spriteBatch, _textures.Pixel, GameConfig.UI.TitleText, width, titleY, GameConfig.UI.TitleCellSize, TitlePalette);
-        BlockText.DrawCentered(
-            spriteBatch, _textures.Pixel, GameConfig.UI.StartHintText, width, hintY, GameConfig.UI.HintCellSize, GameConfig.UI.TextColor);
+        spriteBatch.Draw(_textures.Pixel, new Rectangle(0, 0, width, height), GameConfig.UI.MenuOverlay);
+
+        int bob = (int)MathF.Round(MathF.Sin(_elapsed * GameConfig.UI.TitleBobSpeed) * GameConfig.UI.TitleBobAmplitude);
+        _font.DrawStringCentered(
+            spriteBatch, GameConfig.UI.GameTitle, centerX, GameConfig.UI.TitleY + bob, GetTitleColor(),
+            GameConfig.UI.TitleScale, shadow: true);
+
+        if ((int)(_elapsed / GameConfig.UI.PromptBlinkInterval) % 2 == 0)
+        {
+            _font.DrawStringCentered(
+                spriteBatch, GameConfig.UI.StartPromptText, centerX, GameConfig.UI.MenuPromptY, GameConfig.UI.TextColor,
+                GameConfig.UI.LargeTextScale, shadow: true);
+        }
+
+        string[] controls = GameConfig.UI.ControlLines;
+        for (int i = 0; i < controls.Length; i++)
+        {
+            _font.DrawStringCentered(
+                spriteBatch, controls[i], centerX, GameConfig.UI.MenuControlsY + (i * GameConfig.UI.MenuLineHeight),
+                GameConfig.UI.DimTextColor, shadow: true);
+        }
+
+        spriteBatch.End();
+    }
+
+    // Moves smoothly through the element colors, one full cycle per TitleColorCycle seconds.
+    private Color GetTitleColor()
+    {
+        float position = (_elapsed / GameConfig.UI.TitleColorCycle) * TitlePalette.Length;
+        int index = (int)position % TitlePalette.Length;
+        float blend = position - MathF.Floor(position);
+        return Color.Lerp(TitlePalette[index], TitlePalette[(index + 1) % TitlePalette.Length], blend);
+    }
+
+    private void DrawScrollingGrid(SpriteBatch spriteBatch)
+    {
+        Vector2 offset = GameConfig.UI.MenuScrollSpeed * _elapsed;
+        int x = (int)MathF.Floor(offset.X);
+        int y = (int)MathF.Floor(offset.Y);
+        var visible = new Rectangle(x, y, GameConfig.Display.VirtualWidth, GameConfig.Display.VirtualHeight);
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Matrix.CreateTranslation(-x, -y, 0f));
+        _grid.Draw(spriteBatch, visible);
         spriteBatch.End();
     }
 }

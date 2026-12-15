@@ -57,7 +57,14 @@ public sealed class PowerUpSystem
         }
 
         LogCollected(content);
+        OnPickupApplied?.Invoke(content);
     }
+
+    /// <summary>Raised after a collected pickup has been applied (HUD labels).</summary>
+    public event Action<PickupContent>? OnPickupApplied;
+
+    /// <summary>Raised after a stack is added, with the type and its new stack count (run stats).</summary>
+    public event Action<PowerUpType, int>? OnStackAdded;
 
     /// <summary>
     /// Adds one stack with a full timer. At the safety cap the oldest stack is replaced, so the count stays capped.
@@ -74,6 +81,7 @@ public sealed class PowerUpSystem
         _stackCounts[t]++;
         _modifiersDirty = true;
         RecomputeModifiersIfDirty();
+        OnStackAdded?.Invoke(type, _stackCounts[t]);
     }
 
     /// <summary>Counts every stack down, removes expired ones, applies regeneration and refreshes the modifiers if needed.</summary>

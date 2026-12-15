@@ -25,6 +25,8 @@ public sealed class GameStateMachine
         Allow(GameState.Paused, GameState.MainMenu);
         Allow(GameState.GameOver, GameState.Playing);
         Allow(GameState.Victory, GameState.Playing);
+        Allow(GameState.GameOver, GameState.MainMenu);
+        Allow(GameState.Victory, GameState.MainMenu);
     }
 
     /// <summary>The active state. Throws if <see cref="Start"/> was not called.</summary>
