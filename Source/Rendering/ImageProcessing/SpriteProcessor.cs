@@ -348,6 +348,33 @@ public static class SpriteProcessor
         return ellipse;
     }
 
+    /// <summary>Premultiplied radial gradient: <paramref name="color"/> fading quadratically from the centre to the rim.</summary>
+    public static PixelImage BuildRadialGradient(int diameter, Color color)
+    {
+        var gradient = new PixelImage(diameter, diameter);
+        float radius = diameter / 2f;
+        for (int y = 0; y < diameter; y++)
+        {
+            for (int x = 0; x < diameter; x++)
+            {
+                float dx = (x + 0.5f - radius) / radius;
+                float dy = (y + 0.5f - radius) / radius;
+                float falloff = 1f - MathF.Sqrt((dx * dx) + (dy * dy));
+                if (falloff <= 0f)
+                {
+                    continue;
+                }
+
+                float alpha = falloff * falloff;
+                gradient[x, y] = new Color(
+                    (int)MathF.Round(color.R * alpha), (int)MathF.Round(color.G * alpha), (int)MathF.Round(color.B * alpha),
+                    (int)MathF.Round(Opaque * alpha));
+            }
+        }
+
+        return gradient;
+    }
+
     private static Color AverageArea(PixelImage image, double left, double top, double right, double bottom, float? alphaThreshold)
     {
         double sumR = 0;

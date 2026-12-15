@@ -137,6 +137,7 @@ Implemented systems:
 Core: GameConfig, enums, GameStateMachine (MainMenu, Playing, Paused, GameOver, Victory), RunOutcome, ElementRules, ObjectPool, CollisionMath, DebugLog.
 Rendering: VirtualResolutionRenderer (640x360, integer scaling, letterbox), Camera2D, ScreenShake, world/entity/particle renderers.
 Sprites: SpriteLibrary loads the art in Platforms/WindowsDX12/Assets/Sprites at startup (no Content Pipeline), Rendering/ImageProcessing removes the magenta background, crops and area-downscales it (GameConfig.Sprites). CharacterRenderer draws the player, clones, enemies and Lethora Y-sorted with shadows, flips and the white hit-flash silhouette; GroundRenderer tiles 4 ground variants by a hashed tile coordinate. Sprites are visual only: colliders are unchanged. A missing file falls back to the placeholder.
+Animation: Rendering/Animation generates Idle / Move / Attack (and the mage's Cast) frames and the death dissolve from each static sprite at load (whole-pixel squash, stretch, lean and offsets on one shared canvas). A SpriteAnimator struct inside Player and Enemy is driven by CharacterAnimationSystem (distance-driven Move, attacks observed through EnemyAttackContext.OnAttackPerformed); clones copy the player's. DeathEffectSystem plays pooled dissolves (cap in GameConfig.Animation). Lethora has a pulsing aura. RunEndSequence freezes the game for VictoryScreenDelay (1.0 s, 0 = off) before the Victory screen. All values in GameConfig.Animation; visual only.
 Player: movement, aiming, auto-fire, phase stats, invulnerability, clones.
 Enemies: EnemySystem with pooled enemies, behaviors (chase melee, melee + ranged, ranged keep-distance), enemy projectiles.
 Collision: SpatialHashGrid broad-phase, swept projectile hits with pierce tracking, enemy separation, pickup touch, all in CollisionSystem.
@@ -162,13 +163,15 @@ Debug keys (Debug builds only; a Release build contains none of them):
 F1-F5 add a Fire Rate / Damage / Extra Projectile / Clone / Regeneration stack. F6-F8 drop an Arcane / Fire / Lightning type-change pickup at the mouse. F9 drops a guaranteed pickup at the mouse. F10 toggles a 100% drop chance.
 Z / X / C spawn an Orc / Demon / Dragon at the mouse. V spawns a ring of Orcs. B toggles god mode. K kills all enemies (not Lethora).
 G toggles sprites / placeholders. O draws the collider circles of the player and the enemies.
+T toggles the character animations (off = frame 0). Y cycles slow motion (1x, 0.5x, 0.25x, 0.1x; gameplay deltaTime only). U shows each enemy's animator state and frame index.
+Free letters for future debug keys: E, F, I. Game keys (never reuse): W, A, S, D, R, Q, Esc, Enter (Alt+Enter = fullscreen).
 N ends the current phase timer. M jumps to the boss phase. J damages Lethora. H sets Lethora to low HP.
 PageDown forces Game Over, PageUp forces Victory. F11 hides the HUD. F12 shows the debug overlay (frame time, FPS, GC counts, KB allocated per second, counts).
 L toggles the verbose log (every hit and death). P toggles the stress test (enemy cap, 5 clones, extra projectiles, fire-rate and damage stacks, god mode).
 The window title shows phase and spawn info in Debug builds.
 
 Known limitations:
-Characters and ground use sprite art (single frame, no animation yet); projectiles, pickups, effects and text are code-generated placeholders; there is no sound.
+Characters and ground use sprite art, animated procedurally from one image per character (no real spritesheets yet); projectiles, pickups, effects and text are code-generated placeholders; there is no sound.
 The sprites are 2-3x larger than their colliders (colliders were kept on purpose; see the sprite step's suggested radii).
 Only the WindowsDX12 platform project is set up and tested.
 Extra projectiles and clones add no damage against Dragons and Lethora at their keep distance (see BALANCE.md).

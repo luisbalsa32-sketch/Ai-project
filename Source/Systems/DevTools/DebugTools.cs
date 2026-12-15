@@ -31,6 +31,8 @@ public sealed class DebugTools
     private readonly DebugOverlay _overlay;
     private readonly DebugStressTest _stress;
     private readonly DebugColliderOverlay _colliders;
+    private readonly DebugAnimatorLabels _animatorLabels;
+    private int _timeScaleIndex;
 
     /// <summary>Creates the tools over the run's systems (created once by PlayingState).</summary>
     public DebugTools(
@@ -64,6 +66,7 @@ public sealed class DebugTools
         _overlay = new DebugOverlay(font, phases, enemies, projectiles, enemyProjectiles, pickups, groups);
         _stress = new DebugStressTest(enemies, powerUps, random);
         _colliders = new DebugColliderOverlay(pixel, player, enemies);
+        _animatorLabels = new DebugAnimatorLabels(font, enemies);
     }
 
     /// <summary>True while F11 hides the HUD.</summary>
@@ -71,6 +74,12 @@ public sealed class DebugTools
 
     /// <summary>True while G shows the placeholders instead of the sprite art.</summary>
     public bool ShowPlaceholders { get; private set; }
+
+    /// <summary>Character animations on (T toggles; off draws frame 0).</summary>
+    public bool AnimationsEnabled { get; private set; } = GameConfig.Animation.EnableAnimations;
+
+    /// <summary>Slow motion (Y cycles): multiplies the deltaTime of the gameplay update only.</summary>
+    public float TimeScale => GameConfig.Animation.DebugTimeScales[_timeScaleIndex];
 
     /// <summary>Resets the per-run tools (new run).</summary>
     public void Reset()
@@ -122,7 +131,11 @@ public sealed class DebugTools
     public void DrawOverlay(SpriteBatch spriteBatch) => _overlay.Draw(spriteBatch);
 
     /// <summary>Draws the world-space tools (collider outlines). Call inside the camera-transformed world batch.</summary>
-    public void DrawWorldOverlay(SpriteBatch spriteBatch, Rectangle visibleWorld) => _colliders.Draw(spriteBatch, visibleWorld);
+    public void DrawWorldOverlay(SpriteBatch spriteBatch, Rectangle visibleWorld)
+    {
+        _colliders.Draw(spriteBatch, visibleWorld);
+        _animatorLabels.Draw(spriteBatch, visibleWorld);
+    }
 
     private void HandleToggles()
     {
@@ -154,6 +167,22 @@ public sealed class DebugTools
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleColliders))
         {
             _colliders.IsVisible = !_colliders.IsVisible;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleAnimations))
+        {
+            AnimationsEnabled = !AnimationsEnabled;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugCycleTimeScale))
+        {
+            _timeScaleIndex = (_timeScaleIndex + 1) % GameConfig.Animation.DebugTimeScales.Length;
+            DebugLog.Write($"[Debug] time scale x{TimeScale}");
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleAnimatorLabels))
+        {
+            _animatorLabels.IsVisible = !_animatorLabels.IsVisible;
         }
     }
 

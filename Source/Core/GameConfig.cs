@@ -144,6 +144,173 @@ public static class GameConfig
     }
 
     /// <summary>
+    /// Procedural animation, death dissolve, Lethora's aura and the Victory screen delay. Visual only: no gameplay value
+    /// lives here. Frames are generated once at load from the processed sprites (whole-pixel deformations only).
+    /// </summary>
+    public static class Animation
+    {
+        /// <summary>False draws frame 0 of every character, like before animation existed.</summary>
+        public static readonly bool EnableAnimations = true;
+
+        /// <summary>Below this speed (px/s) a character plays Idle instead of Move.</summary>
+        public const float StoppedSpeedThreshold = 8f;
+
+        /// <summary>Hurt shake: seconds between the 1 px left / right steps.</summary>
+        public const float HurtShakeInterval = 0.05f;
+
+        /// <summary>Death dissolve: number of pre-generated stages (stage 0 is the full sprite).</summary>
+        public const int DissolveStages = 6;
+
+        /// <summary>Death dissolve: how much (0..1) the crumble order favours the top rows over pure noise.</summary>
+        public const float DissolveTopBias = 0.35f;
+
+        public const float DissolveDuration = 0.45f;
+
+        public const float BossDissolveDuration = 1.2f;
+
+        /// <summary>Death dissolve: the effect drifts up 1 px every this many stages.</summary>
+        public const int DissolveStagesPerDriftPixel = 2;
+
+        /// <summary>Most death effects alive at once; a new one recycles the oldest.</summary>
+        public const int MaxDeathEffects = 64;
+
+        /// <summary>Hover shadows: width lost (px, on each side) per pixel of hover height.</summary>
+        public const int ShadowShrinkPerHeightPixel = 1;
+
+        /// <summary>Hover shadows: fraction of the shadow alpha lost per pixel of hover height.</summary>
+        public const float ShadowFadePerHeightPixel = 0.12f;
+
+        /// <summary>Lethora's aura: diameter (px), alpha range of the pulse, pulse speed (rad/s), colour and centre offset.</summary>
+        public const int AuraDiameter = 96;
+        public const float AuraMinAlpha = 0.18f;
+        public const float AuraMaxAlpha = 0.4f;
+        public const float AuraPulseSpeed = 2.5f;
+        public static readonly Color AuraColor = new(170, 80, 255);
+
+        /// <summary>Aura centre above Lethora's position (px).</summary>
+        public const int AuraOffsetY = 6;
+
+        /// <summary>
+        /// Seconds the game stays frozen between Lethora's last enemy dying (Victory condition) and the Victory screen,
+        /// so her dissolve can be seen. 0 = the Victory screen appears immediately.
+        /// </summary>
+        public const float VictoryScreenDelay = 1.0f;
+
+        /// <summary>Debug slow motion: the time scales cycled by the debug key.</summary>
+        public static readonly float[] DebugTimeScales = { 1f, 0.5f, 0.25f, 0.1f };
+
+        public static readonly AnimationProfile Mage = new()
+        {
+            Archetype = AnimationArchetype.Walker,
+            StrideLength = 48f,
+            MoveBobHeight = 1,
+            MoveLean = 1,
+            MoveSquashRows = 1,
+            IdlePeriod = 1.6f,
+            IdleAmplitude = 1,
+            AttackDuration = 0.25f,
+            AttackWindUpShare = 0.35f,
+            AttackStrikeShare = 0.35f,
+            AttackLean = 1,
+            AttackSquashRows = 1,
+            AttackStretchRows = 1,
+            CastDuration = 0.12f,
+            CastStretchRows = 1,
+            HurtDuration = 0.3f,
+            HurtAmplitude = 1,
+        };
+
+        public static readonly AnimationProfile Orc = new()
+        {
+            Archetype = AnimationArchetype.Heavy,
+            StrideLength = 40f,
+            MoveBobHeight = 2,
+            MoveLean = 1,
+            MoveSquashRows = 2,
+            IdlePeriod = 1.2f,
+            IdleAmplitude = 1,
+            AttackDuration = 0.24f,
+            AttackWindUpShare = 0.35f,
+            AttackStrikeShare = 0.35f,
+            AttackLean = 2,
+            AttackSquashRows = 2,
+            AttackStretchRows = 1,
+            HurtDuration = 0.1f,
+            HurtAmplitude = 1,
+        };
+
+        public static readonly AnimationProfile Demon = new()
+        {
+            Archetype = AnimationArchetype.Hover,
+            StrideLength = 60f,
+            MoveLean = 1,
+            MoveSquashRows = 1,
+            IdlePeriod = 1.4f,
+            IdleAmplitude = 1,
+            HoverAmplitude = 2,
+            HoverPeriod = 1.2f,
+            AttackDuration = 0.35f,
+            AttackWindUpShare = 0.35f,
+            AttackStrikeShare = 0.35f,
+            AttackLean = 2,
+            AttackSquashRows = 1,
+            AttackStretchRows = 2,
+            HurtDuration = 0.1f,
+            HurtAmplitude = 1,
+        };
+
+        public static readonly AnimationProfile Dragon = new()
+        {
+            Archetype = AnimationArchetype.Hover,
+            StrideLength = 50f,
+            MoveLean = 1,
+            MoveSquashRows = 1,
+            IdlePeriod = 1.6f,
+            IdleAmplitude = 1,
+            HoverAmplitude = 3,
+            HoverPeriod = 1.6f,
+            AttackDuration = 0.4f,
+            AttackWindUpShare = 0.35f,
+            AttackStrikeShare = 0.35f,
+            AttackLean = 2,
+            AttackSquashRows = 2,
+            AttackStretchRows = 2,
+            HurtDuration = 0.1f,
+            HurtAmplitude = 1,
+        };
+
+        public static readonly AnimationProfile Lethora = new()
+        {
+            Archetype = AnimationArchetype.Hover,
+            StrideLength = 50f,
+            MoveLean = 1,
+            MoveSquashRows = 1,
+            IdlePeriod = 2f,
+            IdleAmplitude = 1,
+            HoverAmplitude = 3,
+            HoverPeriod = 2f,
+            AttackDuration = 0.45f,
+            AttackWindUpShare = 0.35f,
+            AttackStrikeShare = 0.35f,
+            AttackLean = 2,
+            AttackSquashRows = 2,
+            AttackStretchRows = 3,
+            HurtDuration = 0.1f,
+            HurtAmplitude = 1,
+        };
+
+        /// <summary>Profile of an enemy type (Lethora included).</summary>
+        public static AnimationProfile GetEnemy(EnemyType type) => type switch
+        {
+            EnemyType.Orc => Orc,
+            EnemyType.Demon => Demon,
+            EnemyType.Dragon => Dragon,
+            EnemyType.Lethora => Lethora,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown enemy type."),
+        };
+    }
+
+    /// <summary>
     /// Visual feedback only (no gameplay effect). Each effect can be switched off here. The switches are static
     /// readonly rather than const so turning one off does not produce unreachable-code warnings.
     /// </summary>
@@ -283,6 +450,15 @@ public static class GameConfig
 
         /// <summary>Debug builds only: draw the collider circles of the player and the enemies.</summary>
         public const Keys DebugToggleColliders = Keys.O;
+
+        /// <summary>Debug builds only: turn the character animations on / off (off = frame 0).</summary>
+        public const Keys DebugToggleAnimations = Keys.T;
+
+        /// <summary>Debug builds only: cycle the slow-motion time scale (GameConfig.Animation.DebugTimeScales).</summary>
+        public const Keys DebugCycleTimeScale = Keys.Y;
+
+        /// <summary>Debug builds only: show each enemy's animator state and frame index.</summary>
+        public const Keys DebugToggleAnimatorLabels = Keys.U;
     }
 
     /// <summary>Random number generation. One seedable Random is created at startup and injected.</summary>
@@ -722,6 +898,10 @@ public static class GameConfig
         /// <summary>Collider outline colors of the player and the enemies.</summary>
         public static readonly Color PlayerColliderColor = new(80, 255, 120);
         public static readonly Color EnemyColliderColor = new(255, 70, 70);
+
+        /// <summary>Animator labels: gap (px) above the sprite's half height, and colour.</summary>
+        public const int AnimatorLabelGap = 12;
+        public static readonly Color AnimatorLabelColor = new(255, 255, 160);
 
         /// <summary>Seconds over which the overlay averages frame time, FPS and allocated bytes.</summary>
         public const float MeasureWindow = 1f;

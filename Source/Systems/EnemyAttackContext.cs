@@ -1,5 +1,6 @@
 using System;
 using AIGame.AI;
+using AIGame.Core.Enums;
 using AIGame.Entities;
 using Microsoft.Xna.Framework;
 
@@ -17,9 +18,22 @@ public sealed class EnemyAttackContext : IEnemyAttackContext
         _projectiles = projectiles;
     }
 
-    public bool FireProjectile(Enemy attacker, Vector2 direction) =>
-        _projectiles.Spawn(attacker.Position, direction, attacker.Stats.Damage, attacker.Element);
+    /// <summary>
+    /// Raised each time a behavior performs an attack (a melee swing, even into invulnerability, or a shot), before its
+    /// effect. Visual hook only (attack animations): it never changes the attack, its timing or its damage.
+    /// </summary>
+    public event Action<Enemy, AttackKind>? OnAttackPerformed;
+
+    public bool FireProjectile(Enemy attacker, Vector2 direction)
+    {
+        OnAttackPerformed?.Invoke(attacker, AttackKind.Ranged);
+        return _projectiles.Spawn(attacker.Position, direction, attacker.Stats.Damage, attacker.Element);
+    }
 
     // Enemy damage to the player is flat: no element modifier.
-    public bool MeleeHit(Enemy attacker, Player target) => target.TakeDamage(attacker.Stats.Damage);
+    public bool MeleeHit(Enemy attacker, Player target)
+    {
+        OnAttackPerformed?.Invoke(attacker, AttackKind.Melee);
+        return target.TakeDamage(attacker.Stats.Damage);
+    }
 }

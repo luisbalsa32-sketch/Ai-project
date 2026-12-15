@@ -1,6 +1,7 @@
 using System;
 using AIGame.Core;
 using AIGame.Core.Enums;
+using AIGame.Rendering.Animation;
 using Microsoft.Xna.Framework;
 
 namespace AIGame.Entities;
@@ -8,6 +9,8 @@ namespace AIGame.Entities;
 /// <summary>State of the mage controlled by the player. Input and movement live in PlayerController.</summary>
 public sealed class Player
 {
+    private SpriteAnimator _animator;
+
     /// <summary>Creates a player ready for a new run at the configured spawn position.</summary>
     public Player()
     {
@@ -21,7 +24,14 @@ public sealed class Player
     public Vector2 AimDirection { get; set; }
 
     /// <summary>Visual only: true when the sprite is drawn flipped (aiming left, with a dead zone). Set with the aim.</summary>
-    public bool FacingLeft { get; set; }
+    public bool FacingLeft
+    {
+        get => _animator.FacingLeft;
+        set => _animator.FacingLeft = value;
+    }
+
+    /// <summary>Visual only: the mage's animation state (updated by CharacterAnimationSystem, read by the renderers).</summary>
+    public ref SpriteAnimator Animator => ref _animator;
 
     public float Hp { get; private set; }
 
@@ -76,6 +86,7 @@ public sealed class Player
 
         Hp = MathF.Max(0f, Hp - amount);
         InvulnerabilityTimeRemaining = GameConfig.Player.InvulnerabilityDuration;
+        _animator.TriggerHurt(GameConfig.Animation.Mage);
         OnDamaged?.Invoke(amount);
         return true;
     }
@@ -105,7 +116,7 @@ public sealed class Player
     {
         Position = spawnPosition;
         AimDirection = GameConfig.Player.InitialAimDirection;
-        FacingLeft = AimDirection.X < 0f;
+        _animator.Reset(spawnPosition, AimDirection.X < 0f);
         Element = GameConfig.Player.StartingElement;
         InvulnerabilityTimeRemaining = 0f;
         IgnoresDamage = false;

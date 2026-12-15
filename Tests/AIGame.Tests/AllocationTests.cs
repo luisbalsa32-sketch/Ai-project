@@ -9,7 +9,7 @@ namespace AIGame.Tests;
 
 /// <summary>
 /// Headless worst case: the gameplay systems wired and updated in the same order as PlayingState, with the enemy
-/// cap filled, 5 clones, extra projectiles and fire-rate stacks. After a warm-up, a long stretch of frames must not
+/// cap filled, 5 clones, extra projectiles and fire-rate stacks, with every animator and death effect running. After a warm-up, a long stretch of frames must not
 /// allocate any managed memory.
 /// </summary>
 public class AllocationTests
@@ -52,6 +52,8 @@ public class AllocationTests
         private readonly PickupSystem _pickups;
         private readonly ParticleSystem _particles = new(GameConfig.Effects.MaxParticles, new Random(99));
         private readonly ScreenShake _shake = new(new Random(98));
+        private readonly CharacterAnimationSystem _animation;
+        private readonly DeathEffectSystem _deathEffects;
         private readonly ActorDrawList _drawList = new(GameConfig.MaxEnemies + GameConfig.PowerUps.MaxStacksPerType + 2);
         private float _aimAngle;
         private long _groundChecksum;
@@ -63,6 +65,8 @@ public class AllocationTests
             _attack = new PlayerAttackSystem(_projectiles, _clones);
             _enemyProjectiles = new EnemyProjectileSystem(_collision, GameConfig.Enemies.ProjectilePoolCapacity);
             _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
+            _animation = new CharacterAnimationSystem(_enemyAttacks);
+            _deathEffects = new DeathEffectSystem(GameConfig.Animation.MaxDeathEffects, Enemies);
             _phases = new PhaseManager(_player);
             _powerUps = new PowerUpSystem(_player, _phases);
             _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
@@ -116,11 +120,13 @@ public class AllocationTests
             _collision.SeparateEnemies(Enemies, Frame);
             RebuildGrid();
             _clones.Update(_player, Frame);
-            _attack.Update(_player, Frame);
+            int volleys = _attack.Update(_player, Frame);
             _projectiles.Update(Frame);
             _enemyProjectiles.Update(_player, Frame);
             _pickups.Update(_player, Frame);
             Enemies.RemoveDead();
+            _animation.Update(_player, Enemies, volleys, Frame);
+            _deathEffects.Update(Frame);
             _particles.Update(Frame);
             _shake.Update(Frame);
             BuildDrawOrder();

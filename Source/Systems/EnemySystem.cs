@@ -181,7 +181,7 @@ public sealed class EnemySystem
     private void HandleKilled(Enemy enemy)
     {
         AliveCount--;
-        OnEnemyDied?.Invoke(new EnemyDiedArgs(enemy.Type, enemy.Element, enemy.Position, enemy.GroupId));
+        OnEnemyDied?.Invoke(new EnemyDiedArgs(enemy.Type, enemy.Element, enemy.Position, enemy.GroupId, enemy.FacingLeft));
     }
 
     private void RemoveAt(int index)

@@ -63,6 +63,10 @@ public sealed class PlayingState : IGameState
     private readonly ScreenShake _shake;
     private readonly AnnouncementQueue _announcements;
     private readonly HudRenderer _hud;
+    private readonly CharacterAnimationSystem _animation;
+    private readonly DeathEffectSystem _deathEffects;
+    private readonly DeathEffectRenderer _deathEffectRenderer;
+    private readonly RunEndSequence _runEnd = new(GameConfig.Animation.VictoryScreenDelay);
 
 #if DEBUG
     private readonly DebugTools _debug;
@@ -132,6 +136,9 @@ public sealed class PlayingState : IGameState
         _enemies.OnEnemyDied += OnEnemyDiedEffects;
         _player.OnDamaged += OnPlayerDamaged;
         _hud = new HudRenderer(textures.Pixel, font, icons, _player, _phases, _enemies, _boss, _powerUps, _announcements);
+        _animation = new CharacterAnimationSystem(_enemyAttacks);
+        _deathEffects = new DeathEffectSystem(GameConfig.Animation.MaxDeathEffects, _enemies);
+        _deathEffectRenderer = new DeathEffectRenderer(sprites);
 
 #if DEBUG
         _debug = new DebugTools(
@@ -172,6 +179,8 @@ public sealed class PlayingState : IGameState
         _playerAttack.Reset();
         _collisionGrid.Clear();
         _particles.Clear();
+        _deathEffects.Clear();
+        _runEnd.Reset();
         _shake.Reset();
         Stats.Reset();
         _announcements.StartRun();
@@ -191,6 +200,17 @@ public sealed class PlayingState : IGameState
 
     public void Update(float deltaTime)
     {
+#if DEBUG
+        deltaTime *= _debug.TimeScale;
+#endif
+
+        // Victory decided: the game stays frozen (no input, no gameplay) while Lethora's death plays out.
+        if (_runEnd.IsVictoryPending)
+        {
+            UpdateVictoryDelay(deltaTime);
+            return;
+        }
+
         if (_input.IsKeyPressed(GameConfig.Controls.Pause))
         {
             _stateMachine.ChangeState(GameState.Paused);
@@ -232,13 +252,17 @@ public sealed class PlayingState : IGameState
 
         _powerUps.Update(deltaTime);
         _clones.Update(_player, deltaTime);
-        _playerAttack.Update(_player, deltaTime);
+        int volleysFired = _playerAttack.Update(_player, deltaTime);
         _projectiles.Update(deltaTime);
         _enemyProjectiles.Update(_player, deltaTime);
         _pickups.Update(_player, deltaTime);
 
         // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
         _enemies.RemoveDead();
+
+        // Visual only: animators observe what happened this frame; death effects play the dissolves.
+        _animation.Update(_player, _enemies, volleysFired, deltaTime);
+        _deathEffects.Update(deltaTime);
 
         // HUD-side timers and effects: only advanced here, so they freeze while paused.
         _particles.Update(deltaTime);
@@ -252,14 +276,28 @@ public sealed class PlayingState : IGameState
 #endif
 
         // Player death wins: a frame where both happen is a Game Over, never a Victory.
-        GameState outcome = RunOutcome.Evaluate(_player.IsAlive, _boss.IsBossDefeated, _enemies.AliveCount);
+        // A Victory with a delay starts the frozen delay here and changes state when it ends.
+        GameState outcome = _runEnd.Evaluate(_player.IsAlive, _boss.IsBossDefeated, _enemies.AliveCount);
+        if (outcome == GameState.Victory || _runEnd.IsVictoryPending)
+        {
+            LogVictory();
+        }
+
         if (outcome != GameState.Playing)
         {
-            if (outcome == GameState.Victory)
-            {
-                LogVictory();
-            }
+            _stateMachine.ChangeState(outcome);
+        }
+    }
 
+    // Only the effects keep moving: particles, shake and the death dissolves. Pause, debug keys and R do nothing.
+    private void UpdateVictoryDelay(float deltaTime)
+    {
+        _particles.Update(deltaTime);
+        _shake.Update(deltaTime);
+        _deathEffects.Update(deltaTime);
+        GameState outcome = _runEnd.UpdatePending(deltaTime);
+        if (outcome != GameState.Playing)
+        {
             _stateMachine.ChangeState(outcome);
         }
     }
@@ -318,14 +356,17 @@ public sealed class PlayingState : IGameState
 
 #if DEBUG
         bool useArt = !_debug.ShowPlaceholders;
+        bool animate = _debug.AnimationsEnabled;
 #else
         const bool useArt = true;
+        bool animate = GameConfig.Animation.EnableAnimations;
 #endif
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _groundRenderer.Draw(spriteBatch, visibleWorld, useArt);
         _pickupRenderer.Draw(spriteBatch, _pickups, visibleWorld);
-        _characterRenderer.Draw(spriteBatch, _player, _clones, _enemies, visibleWorld, useArt);
+        _deathEffectRenderer.Draw(spriteBatch, _deathEffects, visibleWorld, useArt);
+        _characterRenderer.Draw(spriteBatch, _player, _clones, _enemies, visibleWorld, useArt, animate);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
         _particleRenderer.Draw(spriteBatch, _particles, visibleWorld);

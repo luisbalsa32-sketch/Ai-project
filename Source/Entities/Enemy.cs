@@ -1,6 +1,7 @@
 using System;
 using AIGame.Core;
 using AIGame.Core.Enums;
+using AIGame.Rendering.Animation;
 using Microsoft.Xna.Framework;
 
 namespace AIGame.Entities;
@@ -12,6 +13,7 @@ namespace AIGame.Entities;
 public sealed class Enemy : IDamageable
 {
     private readonly Action<Enemy> _onKilled;
+    private SpriteAnimator _animator;
 
     /// <summary>Creates a pooled enemy.</summary>
     /// <param name="id">Unique, stable id of this instance (used to break ties, e.g. in separation).</param>
@@ -57,7 +59,14 @@ public sealed class Enemy : IDamageable
     public float HitFlashTimeRemaining { get; private set; }
 
     /// <summary>Visual only: true when the sprite is drawn flipped (the player is to the left). Updated by EnemySystem.</summary>
-    public bool FacingLeft { get; set; }
+    public bool FacingLeft
+    {
+        get => _animator.FacingLeft;
+        set => _animator.FacingLeft = value;
+    }
+
+    /// <summary>Visual only: animation state (updated by CharacterAnimationSystem, read by the renderers).</summary>
+    public ref SpriteAnimator Animator => ref _animator;
 
     /// <summary>Initializes an enemy taken from the pool. The first attack is ready immediately.</summary>
     public void Spawn(EnemyType type, Element element, Vector2 position, EnemyStats stats, int groupId)
@@ -72,7 +81,7 @@ public sealed class Enemy : IDamageable
         RangedCooldownRemaining = 0f;
         IsRepositioning = false;
         HitFlashTimeRemaining = 0f;
-        FacingLeft = false;
+        _animator.Reset(position, facingLeft: false);
         IsAlive = true;
     }
 
@@ -86,6 +95,7 @@ public sealed class Enemy : IDamageable
 
         Hp -= amount;
         HitFlashTimeRemaining = GameConfig.Enemies.HitFlashDuration;
+        _animator.TriggerHurt(GameConfig.Animation.GetEnemy(Type));
 
         if (Hp <= 0f)
         {
@@ -126,6 +136,7 @@ public sealed class Enemy : IDamageable
         RangedCooldownRemaining = 0f;
         IsRepositioning = false;
         HitFlashTimeRemaining = 0f;
+        _animator = default;
         IsAlive = false;
     }
 }

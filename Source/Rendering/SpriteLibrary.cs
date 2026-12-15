@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using AIGame.Core;
 using AIGame.Core.Enums;
+using AIGame.Rendering.Animation;
 using AIGame.Rendering.ImageProcessing;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -10,9 +11,10 @@ using Microsoft.Xna.Framework.Graphics;
 namespace AIGame.Rendering;
 
 /// <summary>
-/// Loads the sprite art once (from <see cref="GameConfig.Sprites.Folder"/> next to the executable), processes it and
-/// keeps the results. Lookups are array indexing by enum; a null result means the file is missing and the caller draws
-/// the placeholder. Also owns the pre-generated shadow ellipses.
+/// Loads the sprite art once (from <see cref="GameConfig.Sprites.Folder"/> next to the executable), processes it,
+/// generates every animation frame, silhouette and dissolve stage, and keeps the results. Lookups are array indexing by
+/// enum; a null result means the file is missing and the caller draws the placeholder. Also owns the pre-generated
+/// shadow ellipses (one per hover height) and Lethora's aura.
 /// </summary>
 public sealed class SpriteLibrary : IDisposable
 {
@@ -21,12 +23,12 @@ public sealed class SpriteLibrary : IDisposable
 
     private readonly GraphicsDevice _graphicsDevice;
     private readonly Dictionary<string, string> _filesByName = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Sprite?[] _players = new Sprite?[ElementCount];
-    private readonly Sprite?[] _clones = new Sprite?[ElementCount];
-    private readonly Sprite?[] _enemies = new Sprite?[CharacterTypeCount * ElementCount];
+    private readonly CharacterFrames?[] _players = new CharacterFrames?[ElementCount];
+    private readonly CharacterFrames?[] _clones = new CharacterFrames?[ElementCount];
+    private readonly CharacterFrames?[] _enemies = new CharacterFrames?[CharacterTypeCount * ElementCount];
     private readonly Texture2D?[] _groundTiles;
-    private readonly Texture2D[] _enemyShadows = new Texture2D[CharacterTypeCount];
-    private Sprite? _boss;
+    private readonly Texture2D[][] _enemyShadows = new Texture2D[CharacterTypeCount][];
+    private CharacterFrames? _boss;
 
     /// <summary>Loads and processes every file. Missing files are logged and left as placeholders.</summary>
     public SpriteLibrary(GraphicsDevice graphicsDevice)
@@ -40,38 +42,51 @@ public sealed class SpriteLibrary : IDisposable
         LoadEnemies();
         LoadGround();
 
-        PlayerShadow = CreateShadow(GameConfig.Sprites.Player);
-        CloneShadow = CreateShadow(GameConfig.Sprites.Clone);
+        PlayerShadow = CreateShadows(GameConfig.Sprites.Player, GameConfig.Animation.Mage)[0];
+        CloneShadow = CreateShadows(GameConfig.Sprites.Clone, GameConfig.Animation.Mage)[0];
         for (int type = 0; type < CharacterTypeCount; type++)
         {
-            _enemyShadows[type] = CreateShadow(GameConfig.Sprites.GetEnemy((EnemyType)type));
+            var enemyType = (EnemyType)type;
+            _enemyShadows[type] = CreateShadows(GameConfig.Sprites.GetEnemy(enemyType), GameConfig.Animation.GetEnemy(enemyType));
         }
+
+        Aura = CreateTexture(SpriteProcessor.BuildRadialGradient(GameConfig.Animation.AuraDiameter, GameConfig.Animation.AuraColor));
     }
 
     public Texture2D PlayerShadow { get; }
 
     public Texture2D CloneShadow { get; }
 
+    /// <summary>Lethora's soft radial aura (premultiplied, white-tinted by the draw colour's alpha).</summary>
+    public Texture2D Aura { get; }
+
     /// <summary>Number of ground variants (some may be missing).</summary>
     public int GroundTileCount => _groundTiles.Length;
 
-    /// <summary>The mage sprite of an element, or null if missing.</summary>
-    public Sprite? GetPlayer(Element element) => _players[(int)element];
+    /// <summary>The mage frames of an element, or null if missing.</summary>
+    public CharacterFrames? GetPlayer(Element element) => _players[(int)element];
 
-    /// <summary>The smaller mage sprite drawn for clones, or null if missing.</summary>
-    public Sprite? GetClone(Element element) => _clones[(int)element];
+    /// <summary>The smaller mage frames drawn for clones, or null if missing.</summary>
+    public CharacterFrames? GetClone(Element element) => _clones[(int)element];
 
-    /// <summary>The sprite of an enemy type and element (Lethora is always her single sprite), or null if missing.</summary>
-    public Sprite? GetEnemy(EnemyType type, Element element) =>
+    /// <summary>The frames of an enemy type and element (Lethora is always her single set), or null if missing.</summary>
+    public CharacterFrames? GetEnemy(EnemyType type, Element element) =>
         type == EnemyType.Lethora ? _boss : _enemies[((int)type * ElementCount) + (int)element];
 
-    public Sprite? GetBoss() => _boss;
+    public CharacterFrames? GetBoss() => _boss;
 
     /// <summary>A ground tile, or null if that variant is missing.</summary>
     public Texture2D? GetGroundTile(int variant) => _groundTiles[variant];
 
-    /// <summary>Shadow ellipse of an enemy type (Lethora included).</summary>
-    public Texture2D GetEnemyShadow(EnemyType type) => _enemyShadows[(int)type];
+    /// <summary>
+    /// Shadow ellipse of an enemy type at a hover height (pixels above the ground): higher means smaller. Heights past
+    /// the profile's hover amplitude use the smallest shadow.
+    /// </summary>
+    public Texture2D GetEnemyShadow(EnemyType type, int hoverHeight)
+    {
+        Texture2D[] shadows = _enemyShadows[(int)type];
+        return shadows[Math.Clamp(hoverHeight, 0, shadows.Length - 1)];
+    }
 
     public void Dispose()
     {
@@ -84,20 +99,24 @@ public sealed class SpriteLibrary : IDisposable
             tile?.Dispose();
         }
 
-        foreach (Texture2D shadow in _enemyShadows)
+        foreach (Texture2D[] shadows in _enemyShadows)
         {
-            shadow.Dispose();
+            foreach (Texture2D shadow in shadows)
+            {
+                shadow.Dispose();
+            }
         }
 
         PlayerShadow.Dispose();
         CloneShadow.Dispose();
+        Aura.Dispose();
     }
 
-    private static void DisposeAll(Sprite?[] sprites)
+    private static void DisposeAll(CharacterFrames?[] sets)
     {
-        foreach (Sprite? sprite in sprites)
+        foreach (CharacterFrames? set in sets)
         {
-            sprite?.Dispose();
+            set?.Dispose();
         }
     }
 
@@ -127,14 +146,15 @@ public sealed class SpriteLibrary : IDisposable
     {
         for (int element = 0; element < ElementCount; element++)
         {
-            PixelImage? prepared = LoadPreparedCharacter(GameConfig.Sprites.PlayerFiles[element]);
+            string name = GameConfig.Sprites.PlayerFiles[element];
+            PixelImage? prepared = LoadPreparedCharacter(name);
             if (prepared is null)
             {
                 continue;
             }
 
-            _players[element] = CreateSprite(prepared, GameConfig.Sprites.Player, GameConfig.Sprites.PlayerFiles[element]);
-            _clones[element] = CreateSprite(prepared, GameConfig.Sprites.Clone, GameConfig.Sprites.PlayerFiles[element] + " (clone)");
+            _players[element] = CreateFrames(prepared, GameConfig.Sprites.Player, GameConfig.Animation.Mage, name);
+            _clones[element] = CreateFrames(prepared, GameConfig.Sprites.Clone, GameConfig.Animation.Mage, name + " (clone)");
         }
     }
 
@@ -142,14 +162,16 @@ public sealed class SpriteLibrary : IDisposable
     {
         for (int type = 0; type < GameConfig.Sprites.EnemyFiles.Length; type++)
         {
-            SpriteSettings settings = GameConfig.Sprites.GetEnemy((EnemyType)type);
+            var enemyType = (EnemyType)type;
+            SpriteSettings settings = GameConfig.Sprites.GetEnemy(enemyType);
+            AnimationProfile profile = GameConfig.Animation.GetEnemy(enemyType);
             for (int element = 0; element < ElementCount; element++)
             {
                 string name = GameConfig.Sprites.EnemyFiles[type][element];
                 PixelImage? prepared = LoadPreparedCharacter(name);
                 if (prepared is not null)
                 {
-                    _enemies[(type * ElementCount) + element] = CreateSprite(prepared, settings, name);
+                    _enemies[(type * ElementCount) + element] = CreateFrames(prepared, settings, profile, name);
                 }
             }
         }
@@ -157,7 +179,7 @@ public sealed class SpriteLibrary : IDisposable
         PixelImage? boss = LoadPreparedCharacter(GameConfig.Sprites.BossFile);
         if (boss is not null)
         {
-            _boss = CreateSprite(boss, GameConfig.Sprites.Lethora, GameConfig.Sprites.BossFile);
+            _boss = CreateFrames(boss, GameConfig.Sprites.Lethora, GameConfig.Animation.Lethora, GameConfig.Sprites.BossFile);
         }
     }
 
@@ -213,15 +235,48 @@ public sealed class SpriteLibrary : IDisposable
         return new PixelImage(decoded.Width, decoded.Height, pixels);
     }
 
-    private Sprite CreateSprite(PixelImage prepared, SpriteSettings settings, string label)
+    private CharacterFrames CreateFrames(PixelImage prepared, SpriteSettings settings, AnimationProfile profile, string label)
     {
         PixelImage scaled = SpritePipeline.ScaleCharacter(prepared, settings.Height);
-        DebugLog.Write($"[Sprites]   {label} -> {scaled.Width}x{scaled.Height}");
-        return new Sprite(CreateTexture(scaled), CreateTexture(SpriteProcessor.BuildSilhouette(scaled)), settings.OffsetY);
+        FrameImageSet images = ProceduralFrameGenerator.Generate(scaled, profile, settings.OffsetY);
+        PixelImage[] dissolve = DissolveGenerator.Generate(
+            images.Idle[0], GameConfig.Animation.DissolveStages, GameConfig.Animation.DissolveTopBias);
+        DebugLog.Write($"[Sprites]   {label} -> {scaled.Width}x{scaled.Height}, frames on a {images.CanvasWidth}x{images.CanvasHeight} canvas");
+
+        return new CharacterFrames(
+            CreateSprites(images.Idle, images.Origin, withSilhouettes: true),
+            CreateSprites(images.Move, images.Origin, withSilhouettes: true),
+            CreateSprites(images.Attack, images.Origin, withSilhouettes: true),
+            images.Cast is null ? null : CreateSprites(images.Cast, images.Origin, withSilhouettes: true),
+            CreateSprites(dissolve, images.Origin, withSilhouettes: false),
+            images.BodyTopOffset);
     }
 
-    private Texture2D CreateShadow(SpriteSettings settings) =>
-        CreateTexture(SpriteProcessor.BuildEllipse(settings.ShadowWidth, settings.ShadowHeight));
+    private Sprite[] CreateSprites(PixelImage[] images, Point origin, bool withSilhouettes)
+    {
+        var sprites = new Sprite[images.Length];
+        for (int i = 0; i < images.Length; i++)
+        {
+            Texture2D? silhouette = withSilhouettes ? CreateTexture(SpriteProcessor.BuildSilhouette(images[i])) : null;
+            sprites[i] = new Sprite(CreateTexture(images[i]), silhouette, origin);
+        }
+
+        return sprites;
+    }
+
+    // One ellipse per hover height: each pixel of height narrows it on both sides (its fade is applied when drawn).
+    private Texture2D[] CreateShadows(SpriteSettings settings, AnimationProfile profile)
+    {
+        int heights = Math.Max(0, profile.HoverAmplitude) + 1;
+        var shadows = new Texture2D[heights];
+        for (int h = 0; h < heights; h++)
+        {
+            int width = Math.Max(2, settings.ShadowWidth - (2 * h * GameConfig.Animation.ShadowShrinkPerHeightPixel));
+            shadows[h] = CreateTexture(SpriteProcessor.BuildEllipse(width, settings.ShadowHeight));
+        }
+
+        return shadows;
+    }
 
     private Texture2D CreateTexture(PixelImage image)
     {

@@ -8,4 +8,5 @@ namespace AIGame.Core;
 /// <param name="Element">Its element.</param>
 /// <param name="Position">Where it died, in world space.</param>
 /// <param name="GroupId">Its spawn group, or -1.</param>
-public readonly record struct EnemyDiedArgs(EnemyType Type, Element Element, Vector2 Position, int GroupId);
+/// <param name="FacingLeft">Visual only: the way it faced, so its death effect faces the same way.</param>
+public readonly record struct EnemyDiedArgs(EnemyType Type, Element Element, Vector2 Position, int GroupId, bool FacingLeft = false);
