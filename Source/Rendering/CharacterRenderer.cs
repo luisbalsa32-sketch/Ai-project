@@ -43,6 +43,7 @@ public sealed class CharacterRenderer
     /// <summary>Draws every visible character. Call inside a camera-transformed, PointClamp batch.</summary>
     /// <param name="useSprites">False draws only the placeholders (Debug toggle).</param>
     /// <param name="animate">False draws frame 0 with no offsets (animations off).</param>
+    /// <param name="bossAuraBoost">Extra aura pulse after a summon (0..1, from BossController.AuraBoost).</param>
     public void Draw(
         SpriteBatch spriteBatch,
         Player player,
@@ -50,7 +51,8 @@ public sealed class CharacterRenderer
         EnemySystem enemies,
         Rectangle visibleWorld,
         bool useSprites,
-        bool animate)
+        bool animate,
+        float bossAuraBoost = 0f)
     {
         BuildDrawList(player, clones, enemies, visibleWorld, useSprites);
 
@@ -66,7 +68,7 @@ public sealed class CharacterRenderer
                     DrawClone(spriteBatch, clones.GetActive(item.Index), player, useSprites, animate);
                     break;
                 case ActorKind.Enemy:
-                    DrawEnemy(spriteBatch, enemies.GetActive(item.Index), useSprites, animate);
+                    DrawEnemy(spriteBatch, enemies.GetActive(item.Index), useSprites, animate, bossAuraBoost);
                     break;
             }
         }
@@ -159,7 +161,8 @@ public sealed class CharacterRenderer
             spriteBatch, frame.Texture, frame, clone.Position, offset, clone.FacingLeft, Color.White * GameConfig.PowerUps.CloneAlpha);
     }
 
-    private void DrawEnemy(SpriteBatch spriteBatch, Enemy enemy, bool useSprites, bool animate)
+    // Summoned enemies fade in (EmergeAlpha); the white hit flash uses the same opacity.
+    private void DrawEnemy(SpriteBatch spriteBatch, Enemy enemy, bool useSprites, bool animate, float bossAuraBoost)
     {
         CharacterFrames? frames = useSprites ? _sprites.GetEnemy(enemy.Type, enemy.Element) : null;
         if (frames is null)
@@ -173,16 +176,22 @@ public sealed class CharacterRenderer
         int hoverHeight = animate ? animator.GetHoverHeight(profile) : 0;
         Point offset = animate ? animator.GetDrawOffset(profile) : Point.Zero;
 
+        float emerge = enemy.EmergeAlpha;
         DrawShadow(
-            spriteBatch, _sprites.GetEnemyShadow(enemy.Type, hoverHeight), enemy.Position, GameConfig.Sprites.GetEnemy(enemy.Type), hoverHeight);
+            spriteBatch,
+            _sprites.GetEnemyShadow(enemy.Type, hoverHeight),
+            enemy.Position,
+            GameConfig.Sprites.GetEnemy(enemy.Type),
+            hoverHeight,
+            emerge);
         if (enemy.Type == EnemyType.Lethora)
         {
-            DrawAura(spriteBatch, enemy.Position, offset, animate ? animator.Clock : 0f);
+            DrawAura(spriteBatch, enemy.Position, offset, animate ? animator.Clock : 0f, bossAuraBoost);
         }
 
         Sprite frame = GetFrame(frames, animator, animate);
         Texture2D texture = enemy.HitFlashTimeRemaining > 0f ? frame.WhiteSilhouette ?? frame.Texture : frame.Texture;
-        DrawSprite(spriteBatch, texture, frame, enemy.Position, offset, enemy.FacingLeft, Color.White);
+        DrawSprite(spriteBatch, texture, frame, enemy.Position, offset, enemy.FacingLeft, Color.White * emerge);
     }
 
     private void DrawHpBar(SpriteBatch spriteBatch, Enemy enemy, bool useSprites)
@@ -248,22 +257,26 @@ public sealed class CharacterRenderer
     }
 
     // Shadows stay on the ground; a hovering character's is the narrower texture for its height, and fainter.
-    private static void DrawShadow(SpriteBatch spriteBatch, Texture2D shadow, Vector2 position, SpriteSettings settings, int hoverHeight)
+    private static void DrawShadow(
+        SpriteBatch spriteBatch, Texture2D shadow, Vector2 position, SpriteSettings settings, int hoverHeight, float opacity = 1f)
     {
         if (!GameConfig.Sprites.ShadowsEnabled)
         {
             return;
         }
 
-        float alpha = settings.ShadowAlpha * MathF.Max(0f, 1f - (hoverHeight * GameConfig.Animation.ShadowFadePerHeightPixel));
+        float alpha = settings.ShadowAlpha * MathF.Max(0f, 1f - (hoverHeight * GameConfig.Animation.ShadowFadePerHeightPixel)) * opacity;
         spriteBatch.Draw(shadow, GetShadowBounds(position, settings, shadow.Width), Color.White * alpha);
     }
 
     // Behind Lethora, its opacity pulsing with her animation clock (never scaled, so it stays crisp).
-    private void DrawAura(SpriteBatch spriteBatch, Vector2 position, Point offset, float clock)
+    // A summon adds a brief stronger pulse on top (bossAuraBoost fades from 1 to 0).
+    private void DrawAura(SpriteBatch spriteBatch, Vector2 position, Point offset, float clock, float bossAuraBoost)
     {
         float pulse = 0.5f + (0.5f * MathF.Sin(clock * GameConfig.Animation.AuraPulseSpeed));
-        float alpha = MathHelper.Lerp(GameConfig.Animation.AuraMinAlpha, GameConfig.Animation.AuraMaxAlpha, pulse);
+        float alpha = MathHelper.Lerp(GameConfig.Animation.AuraMinAlpha, GameConfig.Animation.AuraMaxAlpha, pulse)
+            + (bossAuraBoost * GameConfig.Boss.SummonAuraBoostStrength);
+        alpha = MathF.Min(1f, alpha);
         Rectangle bounds = GetAuraBounds(position, offset);
         spriteBatch.Draw(_sprites.Aura, new Vector2(bounds.X, bounds.Y), Color.White * alpha);
     }

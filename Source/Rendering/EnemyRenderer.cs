@@ -49,7 +49,7 @@ public sealed class EnemyRenderer
         Rectangle body = PopBody(enemy, GetPlaceholderBounds(enemy));
         bool flashing = enemy.HitFlashTimeRemaining > 0f;
         Color bodyColor = flashing ? GameConfig.Enemies.HitFlashColor : PlaceholderTextures.GetElementColor(enemy.Element);
-        spriteBatch.Draw(_pixel, body, bodyColor);
+        spriteBatch.Draw(_pixel, body, bodyColor * enemy.EmergeAlpha);
 
         if (!flashing)
         {
@@ -75,8 +75,9 @@ public sealed class EnemyRenderer
         float ratio = enemy.MaxHp > 0f ? Math.Clamp(enemy.Hp / enemy.MaxHp, 0f, 1f) : 0f;
         int fillWidth = (int)MathF.Ceiling(width * ratio);
 
-        spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), GameConfig.Enemies.HpBarBackColor);
-        spriteBatch.Draw(_pixel, new Rectangle(x, y, fillWidth, height), GameConfig.Enemies.HpBarFillColor);
+        float opacity = enemy.EmergeAlpha;
+        spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), GameConfig.Enemies.HpBarBackColor * opacity);
+        spriteBatch.Draw(_pixel, new Rectangle(x, y, fillWidth, height), GameConfig.Enemies.HpBarFillColor * opacity);
     }
 
     // The body grows a little at the start of the hit flash and shrinks back as the flash ends (draw only, no knockback).

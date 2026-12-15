@@ -66,6 +66,8 @@ public sealed class PlayingState : IGameState
     private readonly CharacterAnimationSystem _animation;
     private readonly DeathEffectSystem _deathEffects;
     private readonly DeathEffectRenderer _deathEffectRenderer;
+    private readonly SummonEffectSystem _summonEffects = new(GameConfig.Boss.SummonEffectCap);
+    private readonly SummonEffectRenderer _summonEffectRenderer;
     private readonly RunEndSequence _runEnd = new(GameConfig.Animation.VictoryScreenDelay);
 
 #if DEBUG
@@ -139,6 +141,8 @@ public sealed class PlayingState : IGameState
         _animation = new CharacterAnimationSystem(_enemyAttacks);
         _deathEffects = new DeathEffectSystem(GameConfig.Animation.MaxDeathEffects, _enemies);
         _deathEffectRenderer = new DeathEffectRenderer(sprites);
+        _summonEffectRenderer = new SummonEffectRenderer(textures.Pixel);
+        _boss.OnEnemySummoned += OnEnemySummoned;
 
 #if DEBUG
         _debug = new DebugTools(
@@ -180,6 +184,7 @@ public sealed class PlayingState : IGameState
         _collisionGrid.Clear();
         _particles.Clear();
         _deathEffects.Clear();
+        _summonEffects.Clear();
         _runEnd.Reset();
         _shake.Reset();
         Stats.Reset();
@@ -242,7 +247,7 @@ public sealed class PlayingState : IGameState
 
         _phases.Update(deltaTime, _enemies.AliveCount);
         _spawnDirector.Update(deltaTime, _camera.VisibleWorldBounds);
-        _boss.Update(deltaTime, _camera.VisibleWorldBounds);
+        _boss.Update(deltaTime, _camera.VisibleWorldBounds, _player.Position);
         _enemies.Update(_player, _enemyAttacks, deltaTime);
 
         // Separation needs neighbours at their new positions; projectiles need the separated positions.
@@ -263,6 +268,7 @@ public sealed class PlayingState : IGameState
         // Visual only: animators observe what happened this frame; death effects play the dissolves.
         _animation.Update(_player, _enemies, volleysFired, deltaTime);
         _deathEffects.Update(deltaTime);
+        _summonEffects.Update(deltaTime);
 
         // HUD-side timers and effects: only advanced here, so they freeze while paused.
         _particles.Update(deltaTime);
@@ -295,6 +301,7 @@ public sealed class PlayingState : IGameState
         _particles.Update(deltaTime);
         _shake.Update(deltaTime);
         _deathEffects.Update(deltaTime);
+        _summonEffects.Update(deltaTime);
         GameState outcome = _runEnd.UpdatePending(deltaTime);
         if (outcome != GameState.Playing)
         {
@@ -328,6 +335,12 @@ public sealed class PlayingState : IGameState
 
     private void OnEnemyHit(Vector2 position, Element element) =>
         _particles.Emit(position, PlaceholderTextures.GetElementColor(element), GameConfig.Effects.HitParticleCount);
+
+    private void OnEnemySummoned(Vector2 position)
+    {
+        _summonEffects.Spawn(position);
+        _particles.Emit(position, GameConfig.Boss.SummonParticleColor, GameConfig.Boss.SummonParticleCount);
+    }
 
     private void OnEnemyDiedEffects(EnemyDiedArgs args)
     {
@@ -364,9 +377,10 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _groundRenderer.Draw(spriteBatch, visibleWorld, useArt);
+        _summonEffectRenderer.Draw(spriteBatch, _summonEffects, visibleWorld);
         _pickupRenderer.Draw(spriteBatch, _pickups, visibleWorld);
         _deathEffectRenderer.Draw(spriteBatch, _deathEffects, visibleWorld, useArt);
-        _characterRenderer.Draw(spriteBatch, _player, _clones, _enemies, visibleWorld, useArt, animate);
+        _characterRenderer.Draw(spriteBatch, _player, _clones, _enemies, visibleWorld, useArt, animate, _boss.AuraBoost);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
         _particleRenderer.Draw(spriteBatch, _particles, visibleWorld);

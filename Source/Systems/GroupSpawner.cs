@@ -2,13 +2,15 @@ using System;
 using System.Diagnostics;
 using AIGame.Core;
 using AIGame.Core.Enums;
+using AIGame.Entities;
 using Microsoft.Xna.Framework;
 
 namespace AIGame.Systems;
 
 /// <summary>
-/// Shared spawn placement and group creation for SpawnDirector and BossController: clusters just outside the view
-/// at a random angle, types rolled from a phase's weights, elements 33% each. Groups get their ids from the shared
+/// Shared group creation for SpawnDirector and BossController: types rolled from a phase's weights, elements 33%
+/// each. Phase groups spawn as clusters just outside the view at a random angle; Lethora's summons spawn in a ring
+/// around her (<see cref="SummonPlacement"/>) and emerge with a grace window. Groups get their ids from the shared
 /// <see cref="EnemyGroupTracker"/>, so ids never collide.
 /// </summary>
 public sealed class GroupSpawner
@@ -17,6 +19,7 @@ public sealed class GroupSpawner
     private readonly EnemyGroupTracker _groups;
     private readonly Random _random;
     private readonly int[,] _composition = new int[GameConfig.Enemies.RegularTypeCount, GameConfig.Elements.Count];
+    private readonly Vector2[] _summonPositions;
 
     /// <summary>Creates the spawner.</summary>
     public GroupSpawner(EnemySystem enemies, EnemyGroupTracker groups, Random random)
@@ -28,6 +31,7 @@ public sealed class GroupSpawner
         _enemies = enemies;
         _groups = groups;
         _random = random;
+        _summonPositions = new Vector2[enemies.Capacity];
     }
 
     /// <summary>
@@ -58,6 +62,56 @@ public sealed class GroupSpawner
         LogGroupSpawned(group, logTag);
         return group;
     }
+
+    /// <summary>
+    /// Spawns a group of up to <paramref name="desiredSize"/> summoned enemies in a ring around
+    /// <paramref name="center"/> (Lethora's current position), away from <paramref name="playerPosition"/>. Each member
+    /// fades in and waits out the summon grace window. Same cap rule as <see cref="SpawnGroup"/>; returns null (and
+    /// spawns nothing) if not even one fits or no group slot is free. The positions are in <see cref="LastSummonPositions"/>.
+    /// </summary>
+    public EnemyGroup? SpawnSummonedGroup(
+        PhaseDefinition definition, PhaseId phase, int desiredSize, Vector2 center, Vector2 playerPosition, string logTag)
+    {
+        int size = Math.Min(desiredSize, _enemies.AvailableSlots);
+        EnemyGroup? group = _groups.CreateGroup(size, phase);
+        if (group is null)
+        {
+            return null;
+        }
+
+        int rejected = SummonPlacement.GetPositions(
+            center,
+            size,
+            SummonPlacement.EffectiveMinRadius,
+            SummonPlacement.EffectiveMaxRadius,
+            playerPosition,
+            GameConfig.Boss.SummonMinPlayerDistance,
+            GameConfig.Boss.SummonMemberSpacing,
+            GameConfig.Boss.SummonMaxAttempts,
+            _random,
+            _summonPositions);
+        LastSummonCount = size;
+        Array.Clear(_composition);
+
+        for (int i = 0; i < size; i++)
+        {
+            EnemyType type = RollEnemyType(definition, _random);
+            Element element = ElementRules.RollRandom(_random);
+            Enemy? enemy = _enemies.Spawn(type, element, _summonPositions[i], group.GroupId);
+            enemy?.StartSummonEmergence(GameConfig.Boss.SummonGraceTime, GameConfig.Boss.SummonEmergeDuration);
+            _composition[(int)type, (int)element]++;
+        }
+
+        LogGroupSpawned(group, logTag);
+        LogSummonPlacement(group, center, rejected);
+        return group;
+    }
+
+    /// <summary>Positions of the members of the last summoned group (valid until the next summon).</summary>
+    public ReadOnlySpan<Vector2> LastSummonPositions => _summonPositions.AsSpan(0, LastSummonCount);
+
+    /// <summary>Members of the last summoned group.</summary>
+    public int LastSummonCount { get; private set; }
 
     /// <summary>A point just outside <paramref name="visibleWorld"/> on a random ray (used for Lethora herself).</summary>
     public Vector2 PickClusterCenter(Rectangle visibleWorld) =>
@@ -109,6 +163,26 @@ public sealed class GroupSpawner
         float angle = _random.NextSingle() * MathHelper.TwoPi;
         float distance = GameConfig.Spawning.GroupClusterRadius * MathF.Sqrt(_random.NextSingle());
         return new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+    }
+
+    [Conditional("DEBUG")]
+    private void LogSummonPlacement(EnemyGroup group, Vector2 center, int rejected)
+    {
+        float min = float.MaxValue;
+        float max = 0f;
+        float sum = 0f;
+        for (int i = 0; i < LastSummonCount; i++)
+        {
+            float distance = Vector2.Distance(center, _summonPositions[i]);
+            min = MathF.Min(min, distance);
+            max = MathF.Max(max, distance);
+            sum += distance;
+        }
+
+        float average = LastSummonCount > 0 ? sum / LastSummonCount : 0f;
+        Debug.WriteLine(
+            $"[Summon] group #{group.GroupId}: {LastSummonCount} members around Lethora at {center}, distance min {min:0.0} " +
+            $"max {max:0.0} avg {average:0.0} px, {rejected} candidates rejected");
     }
 
     [Conditional("DEBUG")]

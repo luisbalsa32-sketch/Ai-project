@@ -448,7 +448,7 @@ public static class GameConfig
         /// <summary>Debug builds only: switch between the sprite art and the placeholders (characters and ground).</summary>
         public const Keys DebugToggleSprites = Keys.G;
 
-        /// <summary>Debug builds only: draw the collider circles of the player and the enemies, and each clone's fire direction and number.</summary>
+        /// <summary>Debug builds only: draw the collider circles, each clone's fire direction and number, and Lethora's summon rings and spawn markers.</summary>
         public const Keys DebugToggleColliders = Keys.O;
 
         /// <summary>Debug builds only: turn the character animations on / off (off = frame 0).</summary>
@@ -658,6 +658,43 @@ public static class GameConfig
 
         /// <summary>Lethora always drops one power-up (same split as regular drops).</summary>
         public const float DropChance = 1f;
+
+        // ---- Summons: every group (the first included) appears in a ring around her current position ----
+
+        /// <summary>
+        /// Ring around Lethora's centre where summoned members appear (pixels). The minimum is raised in code to at
+        /// least her collider radius plus the largest regular enemy collider radius.
+        /// </summary>
+        public const float SummonRingMinRadius = 40f;
+        public const float SummonRingMaxRadius = 90f;
+
+        /// <summary>Members are not placed closer than this to the player when a valid candidate exists.</summary>
+        public const float SummonMinPlayerDistance = 60f;
+
+        /// <summary>Preferred minimum distance between members of the same summoned group.</summary>
+        public const float SummonMemberSpacing = 12f;
+
+        /// <summary>Candidate positions tried per member before keeping the best one found.</summary>
+        public const int SummonMaxAttempts = 8;
+
+        /// <summary>Summoned enemies neither move nor attack for this long (they can be hit and die). 0 = off.</summary>
+        public const float SummonGraceTime = 0.5f;
+
+        /// <summary>Summoned enemies fade in from transparent to opaque over this time. 0 = off.</summary>
+        public const float SummonEmergeDuration = 0.35f;
+
+        /// <summary>Summon effect: an expanding ring on the ground at each member's position, plus a few particles.</summary>
+        public const float SummonEffectDuration = 0.6f;
+        public const int SummonEffectCap = 48;
+        public const int SummonEffectMaxRadius = 14;
+        public const float SummonEffectStartAlpha = 0.9f;
+        public static readonly Color SummonEffectColor = new(170, 80, 255);
+        public const int SummonParticleCount = 4;
+        public static readonly Color SummonParticleColor = new(200, 130, 255);
+
+        /// <summary>Lethora's aura pulses stronger for this long after a summon, adding this much alpha at the start.</summary>
+        public const float SummonAuraBoostDuration = 0.6f;
+        public const float SummonAuraBoostStrength = 0.4f;
     }
 
     /// <summary>Phase timing and enemy intensity.</summary>
@@ -909,6 +946,12 @@ public static class GameConfig
         /// <summary>Clone direction lines (shown with the collider overlay): length in pixels and opacity.</summary>
         public const float CloneDirectionLineLength = 28f;
         public const float CloneDirectionLineAlpha = 0.8f;
+
+        /// <summary>Summon overlay (shown with the collider overlay): spawn-marker lifetime, size and colors.</summary>
+        public const float SummonMarkerDuration = 3f;
+        public const int SummonMarkerSize = 3;
+        public static readonly Color SummonRingColor = new(200, 120, 255);
+        public static readonly Color SummonMarkerColor = new(255, 255, 255);
 
         /// <summary>Seconds over which the overlay averages frame time, FPS and allocated bytes.</summary>
         public const float MeasureWindow = 1f;

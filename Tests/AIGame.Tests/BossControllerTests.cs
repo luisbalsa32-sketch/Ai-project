@@ -37,6 +37,9 @@ public class BossControllerTests
 
         public BossController Boss { get; }
 
+        /// <summary>Where the player stands for the summon placement (far from the boss by default).</summary>
+        public Vector2 PlayerPosition { get; set; }
+
         public void EnterBossPhase()
         {
             while (Phases.CurrentPhase != PhaseId.Boss)
@@ -52,7 +55,7 @@ public class BossControllerTests
             for (int i = 0; i < steps; i++)
             {
                 Phases.Update(Step, Enemies.AliveCount);
-                Boss.Update(Step, View);
+                Boss.Update(Step, View, PlayerPosition);
                 Enemies.RemoveDead();
             }
         }
@@ -85,7 +88,7 @@ public class BossControllerTests
         position.X < view.Left || position.X > view.Right || position.Y < view.Top || position.Y > view.Bottom;
 
     [Fact]
-    public void BossPhaseStart_SpawnsLethoraAndAGroupOf12_OutsideTheView()
+    public void BossPhaseStart_SpawnsLethoraOutsideTheView_AndAGroupOf12AroundHer()
     {
         var rig = new Rig();
         rig.EnterBossPhase();
@@ -96,9 +99,16 @@ public class BossControllerTests
         Assert.Equal(1, rig.Boss.GroupsSummoned);
         Assert.Equal(12, rig.RegularAlive);
         Assert.Equal(12, rig.Boss.CurrentGroupOriginalSize);
+        Enemy boss = rig.Boss.Boss!;
+        Assert.True(IsOutside(boss.Position, View));
         for (int i = 0; i < rig.Enemies.ActiveCount; i++)
         {
-            Assert.True(IsOutside(rig.Enemies.GetActive(i).Position, View));
+            Enemy enemy = rig.Enemies.GetActive(i);
+            if (enemy != boss)
+            {
+                float distance = Vector2.Distance(boss.Position, enemy.Position);
+                Assert.InRange(distance, SummonPlacement.EffectiveMinRadius - 0.01f, SummonPlacement.EffectiveMaxRadius + 0.01f);
+            }
         }
     }
 

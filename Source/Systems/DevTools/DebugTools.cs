@@ -33,6 +33,7 @@ public sealed class DebugTools
     private readonly DebugColliderOverlay _colliders;
     private readonly DebugAnimatorLabels _animatorLabels;
     private readonly DebugCloneDirections _cloneDirections;
+    private readonly DebugSummonOverlay _summonOverlay;
     private int _timeScaleIndex;
 
     /// <summary>Creates the tools over the run's systems (created once by PlayingState).</summary>
@@ -70,6 +71,7 @@ public sealed class DebugTools
         _colliders = new DebugColliderOverlay(pixel, player, enemies);
         _animatorLabels = new DebugAnimatorLabels(font, enemies);
         _cloneDirections = new DebugCloneDirections(pixel, font, player, clones);
+        _summonOverlay = new DebugSummonOverlay(pixel, boss, enemies.Capacity);
     }
 
     /// <summary>True while F11 hides the HUD.</summary>
@@ -89,6 +91,7 @@ public sealed class DebugTools
     {
         _phaseInfo.Reset();
         _stress.Reset();
+        _summonOverlay.Reset();
     }
 
     /// <summary>
@@ -128,6 +131,7 @@ public sealed class DebugTools
     {
         _phaseInfo.Update(deltaTime);
         _overlay.Update(deltaTime);
+        _summonOverlay.Update(deltaTime);
     }
 
     /// <summary>Draws the overlay if visible. Call inside a batch without the camera transform.</summary>
@@ -138,6 +142,7 @@ public sealed class DebugTools
     {
         _colliders.Draw(spriteBatch, visibleWorld);
         _cloneDirections.Draw(spriteBatch, visibleWorld);
+        _summonOverlay.Draw(spriteBatch, visibleWorld);
         _animatorLabels.Draw(spriteBatch, visibleWorld);
     }
 
@@ -172,6 +177,7 @@ public sealed class DebugTools
         {
             _colliders.IsVisible = !_colliders.IsVisible;
             _cloneDirections.IsVisible = _colliders.IsVisible;
+            _summonOverlay.IsVisible = _colliders.IsVisible;
         }
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleAnimations))

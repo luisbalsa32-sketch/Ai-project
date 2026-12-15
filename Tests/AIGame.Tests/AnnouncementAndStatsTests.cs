@@ -169,7 +169,7 @@ public class AnnouncementAndStatsTests
             rig.NextPhase();
         }
 
-        rig.Boss.Update(Step, new Rectangle(-320, -180, 640, 360));
+        rig.Boss.Update(Step, new Rectangle(-320, -180, 640, 360), Vector2.Zero);
         rig.Enemies.KillAll(includeBoss: false);
         int killsBefore = rig.Stats.EnemiesKilled;
         Enemy boss = rig.Boss.Boss!;

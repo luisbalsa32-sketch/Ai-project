@@ -3,12 +3,14 @@ using System.Diagnostics;
 using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
+using AIGame.Rendering.Animation;
 using Microsoft.Xna.Framework;
 
 namespace AIGame.Systems;
 
 /// <summary>
-/// Runs the Lethora encounter. When the boss phase starts she and her first group spawn just outside the view.
+/// Runs the Lethora encounter. When the boss phase starts she enters just outside the view and summons her first
+/// group. Every group (the first included) appears in a ring around her current position at the moment of the summon.
 /// She keeps one summoned group at a time: once every member of it is dead a summon timer starts, and when it ends
 /// the next group spawns. Her death stops summoning for good and spawns her guaranteed drop.
 /// The timer only advances through <see cref="Update"/>, so it freezes while the game is paused.
@@ -27,6 +29,7 @@ public sealed class BossController
     private bool _summonTimerRunning;
     private float _summonTimeRemaining;
     private int _currentGroupId;
+    private float _auraBoostRemaining;
 
     /// <summary>Creates the controller and subscribes to the boss phase start and to enemy deaths.</summary>
     public BossController(PhaseManager phases, EnemySystem enemies, GroupSpawner spawner, DropSystem drops)
@@ -47,6 +50,9 @@ public sealed class BossController
 
     /// <summary>Raised once when Lethora dies, after her guaranteed drop has spawned.</summary>
     public event Action? OnBossDefeated;
+
+    /// <summary>Raised for each member of a summoned group, with its spawn position (summon effects).</summary>
+    public event Action<Vector2>? OnEnemySummoned;
 
     /// <summary>Lethora while she is alive; null before she spawns and after she dies.</summary>
     public Enemy? Boss { get; private set; }
@@ -72,6 +78,11 @@ public sealed class BossController
     /// <summary>Groups Lethora has summoned in this run (the first one included).</summary>
     public int GroupsSummoned { get; private set; }
 
+    /// <summary>Strength of the aura pulse after a summon: 1 right after it, fading to 0. Visual only.</summary>
+    public float AuraBoost => GameConfig.Boss.SummonAuraBoostDuration > 0f
+        ? Math.Clamp(_auraBoostRemaining / GameConfig.Boss.SummonAuraBoostDuration, 0f, 1f)
+        : 0f;
+
     /// <summary>Forgets the encounter (new run). Raises no events.</summary>
     public void Reset()
     {
@@ -85,13 +96,17 @@ public sealed class BossController
         CurrentGroupAlive = 0;
         CurrentGroupOriginalSize = 0;
         GroupsSummoned = 0;
+        _auraBoostRemaining = 0f;
     }
 
     /// <summary>Starts the encounter if it is due, runs the summon timer and summons the next group when allowed.</summary>
     /// <param name="deltaTime">Frame time in seconds.</param>
-    /// <param name="visibleWorld">World rectangle currently on screen; Lethora and her groups spawn outside it.</param>
-    public void Update(float deltaTime, Rectangle visibleWorld)
+    /// <param name="visibleWorld">World rectangle currently on screen; Lethora enters just outside it.</param>
+    /// <param name="playerPosition">Summoned members are kept away from the player.</param>
+    public void Update(float deltaTime, Rectangle visibleWorld, Vector2 playerPosition)
     {
+        _auraBoostRemaining = MathF.Max(0f, _auraBoostRemaining - deltaTime);
+
         if (_encounterPending)
         {
             TryStartEncounter(visibleWorld);
@@ -116,7 +131,7 @@ public sealed class BossController
         // If the enemy cap leaves no room, retry every frame until at least one enemy fits.
         if (_summonPending)
         {
-            TrySummonGroup(visibleWorld);
+            TrySummonGroup(playerPosition);
         }
     }
 
@@ -136,13 +151,24 @@ public sealed class BossController
         _summonPending = true;
     }
 
-    private void TrySummonGroup(Rectangle visibleWorld)
+    // Her position is read now, at the moment of the summon, so the group appears around where she is.
+    private void TrySummonGroup(Vector2 playerPosition)
     {
+        Enemy boss = Boss!;
         int size = GameConfig.Spawning.GetGroupSize(_phases.CurrentIntensity);
-        EnemyGroup? group = _spawner.SpawnGroup(_phases.CurrentDefinition, _phases.CurrentPhase, size, visibleWorld, LogTag);
+        EnemyGroup? group = _spawner.SpawnSummonedGroup(
+            _phases.CurrentDefinition, _phases.CurrentPhase, size, boss.Position, playerPosition, LogTag);
         if (group is null)
         {
             return;
+        }
+
+        boss.Animator.Trigger(AnimationClips.Lethora, AttackKind.Ranged);
+        _auraBoostRemaining = GameConfig.Boss.SummonAuraBoostDuration;
+        ReadOnlySpan<Vector2> positions = _spawner.LastSummonPositions;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            OnEnemySummoned?.Invoke(positions[i]);
         }
 
         _summonPending = false;

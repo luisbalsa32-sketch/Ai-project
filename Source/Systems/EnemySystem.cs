@@ -110,7 +110,13 @@ public sealed class EnemySystem
             }
 
             enemy.UpdateTimers(deltaTime);
-            _behaviorsByType[(int)enemy.Type].Update(enemy, player, attacks, deltaTime);
+
+            // A summoned enemy waits out its grace window: no movement, no attack (it can still be hit).
+            if (!enemy.IsInSummonGrace)
+            {
+                _behaviorsByType[(int)enemy.Type].Update(enemy, player, attacks, deltaTime);
+            }
+
             enemy.FacingLeft = FacingRules.ResolveFacingLeft(
                 enemy.FacingLeft, player.Position.X - enemy.Position.X, GameConfig.Sprites.EnemyFacingDeadZone);
         }

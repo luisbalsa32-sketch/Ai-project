@@ -98,7 +98,7 @@ Normal phases: a new group spawns every 8 s, but only if fewer than 3 active gro
 Phase flow: when a phase's 120 s end, spawning stops. The next phase starts only when all enemies are dead, and its 120 s timer starts at that moment.
 7. Boss phase (Lethora)
 Normal spawning is disabled. Only Lethora summons enemies.
-Lethora spawns together with the first group (intensity 100% -> 12 enemies).
+Lethora enters just outside the view; every group she summons (including the first one, intensity 100% -> 12 enemies) appears in a ring around her current position (SummonRingMinRadius to SummonRingMaxRadius), with a summon effect, a short emerge fade-in and a grace window (SummonGraceTime) during which the summoned enemies neither move nor attack. Normal phases still spawn groups outside the camera view.
 She has one active group at a time. When the current group is completely dead, a 5 s timer starts, then the next group spawns. Repeat until she or the player dies.
 Lethora drops 1 power-up with 100% chance on death (same split as other drops, see section 8). Summoned enemies drop normally (40%).
 Victory: Lethora is dead and all enemies on the field are dead. When she dies, summoning stops. Player death before that = Game Over.
@@ -162,7 +162,7 @@ Tests: dotnet test Tests/AIGame.Tests (add -c Release for the Release build). Th
 Debug keys (Debug builds only; a Release build contains none of them):
 F1-F5 add a Fire Rate / Damage / Extra Projectile / Clone / Regeneration stack. F6-F8 drop an Arcane / Fire / Lightning type-change pickup at the mouse. F9 drops a guaranteed pickup at the mouse. F10 toggles a 100% drop chance.
 Z / X / C spawn an Orc / Demon / Dragon at the mouse. V spawns a ring of Orcs. B toggles god mode. K kills all enemies (not Lethora).
-G toggles sprites / placeholders. O draws the collider circles of the player and the enemies, plus a line along each clone's fire direction (element color) with its clone number. F4 adds a Clone stack.
+G toggles sprites / placeholders. O draws the collider circles of the player and the enemies, plus a line along each clone's fire direction (element color) with its clone number, and Lethora's minimum and maximum summon rings with a marker on each summoned member's spawn position for a few seconds. F4 adds a Clone stack.
 T toggles the character animations (off = frame 0). Y cycles slow motion (1x, 0.5x, 0.25x, 0.1x; gameplay deltaTime only). U shows each enemy's animator state and frame index.
 I advances to the next phase now (clears the field, then the normal phase change; not in the boss phase).
 Free letters for future debug keys: E, F. Game keys (never reuse): W, A, S, D, R, Q, Esc, Enter (Alt+Enter = fullscreen).
