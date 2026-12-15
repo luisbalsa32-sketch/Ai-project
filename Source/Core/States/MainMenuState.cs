@@ -60,7 +60,7 @@ public sealed class MainMenuState : IGameState
 
     public void Update(float deltaTime)
     {
-        _elapsed += deltaTime;
+        _elapsed = (_elapsed + deltaTime) % GameConfig.Time.AnimationClockWrap;
 
         if (_input.IsKeyPressed(GameConfig.Controls.Start))
         {

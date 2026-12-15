@@ -32,6 +32,9 @@ public sealed class GameStateMachine
     /// <summary>The active state. Throws if <see cref="Start"/> was not called.</summary>
     public GameState CurrentState => Current.Id;
 
+    /// <summary>True once <see cref="Start"/> has been called.</summary>
+    public bool IsStarted => _current is not null;
+
     private IGameState Current => _current ?? throw new InvalidOperationException("The state machine has not been started.");
 
     /// <summary>Adds a state implementation. Each GameState can be registered once.</summary>

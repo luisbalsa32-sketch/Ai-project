@@ -28,6 +28,10 @@ public sealed class CollisionSystem
         _hits = new ProjectileHit[maxCandidatesPerQuery];
     }
 
+    /// <summary>Pickup collection test: the pickup circle overlaps the player circle.</summary>
+    public static bool IsPickupTouchingPlayer(Pickup pickup, Player player) =>
+        CollisionMath.CirclesOverlap(pickup.Position, pickup.CollisionRadius, player.Position, player.ColliderRadius);
+
     /// <summary>Final damage of a hit: base damage times the element multiplier.</summary>
     public static float ComputeDamage(float baseDamage, Element attacker, Element target) =>
         baseDamage * ElementRules.GetMultiplier(attacker, target);
@@ -184,11 +188,17 @@ public sealed class CollisionSystem
         LogHit(projectile, target, finalDamage);
     }
 
+    // Very frequent, so it only formats a line when the hit log is switched on.
     [Conditional("DEBUG")]
     private static void LogHit(Projectile projectile, IDamageable target, float finalDamage)
     {
+        if (!DebugLog.HitsEnabled)
+        {
+            return;
+        }
+
         float multiplier = ElementRules.GetMultiplier(projectile.Element, target.Element);
-        Debug.WriteLine(
+        DebugLog.Write(
             $"[Hit] {projectile.Element} -> {target.Element}: {projectile.Damage:0.##} x{multiplier:0.##} = {finalDamage:0.##}");
     }
 }

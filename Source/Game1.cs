@@ -29,8 +29,14 @@ public class Game1 : Microsoft.Xna.Framework.Game
         {
             PreferredBackBufferWidth = GameConfig.Display.VirtualWidth * GameConfig.Display.InitialWindowScale,
             PreferredBackBufferHeight = GameConfig.Display.VirtualHeight * GameConfig.Display.InitialWindowScale,
+            SynchronizeWithVerticalRetrace = GameConfig.Time.UseVSync,
         };
+
+        // Variable timestep: one Update per frame with the real (clamped) delta, so a stall such as dragging the
+        // window never turns into a burst of catch-up updates.
+        IsFixedTimeStep = GameConfig.Time.UseFixedTimeStep;
         Content.RootDirectory = "Content";
+        Window.Title = GameConfig.UI.GameTitle;
         // The in-game crosshair replaces the system cursor.
         IsMouseVisible = false;
         Window.AllowUserResizing = true;
@@ -92,6 +98,17 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _stateMachine.Register(new RunEndedState(
             GameState.Victory, _stateMachine, _input, _textures, _font, playing, GameConfig.UI.VictoryText,
             GameConfig.UI.VictoryTitleColor, GameConfig.UI.VictoryOverlay));
+    }
+
+    // Losing focus (alt-tab, clicking another window) pauses a run in progress.
+    protected override void OnDeactivated(object sender, EventArgs args)
+    {
+        if (_stateMachine.IsStarted && _stateMachine.CurrentState == GameState.Playing)
+        {
+            _stateMachine.ChangeState(GameState.Paused);
+        }
+
+        base.OnDeactivated(sender, args);
     }
 
     private void OnClientSizeChanged(object? sender, EventArgs e)

@@ -101,9 +101,10 @@ public sealed class HudRenderer
             return GameConfig.UI.HpFlashColor;
         }
 
-        return ratio >= 0.5f
-            ? Color.Lerp(GameConfig.UI.HpMidColor, GameConfig.UI.HpHighColor, (ratio - 0.5f) * 2f)
-            : Color.Lerp(GameConfig.UI.HpLowColor, GameConfig.UI.HpMidColor, ratio * 2f);
+        const float mid = GameConfig.UI.HpColorMidpoint;
+        return ratio >= mid
+            ? Color.Lerp(GameConfig.UI.HpMidColor, GameConfig.UI.HpHighColor, (ratio - mid) / (1f - mid))
+            : Color.Lerp(GameConfig.UI.HpLowColor, GameConfig.UI.HpMidColor, ratio / mid);
     }
 
     private void DrawPhase(SpriteBatch spriteBatch)

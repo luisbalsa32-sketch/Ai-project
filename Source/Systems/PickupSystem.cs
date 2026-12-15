@@ -73,8 +73,7 @@ public sealed class PickupSystem
 
             ApplyMagnet(pickup, player, deltaTime);
 
-            float touchDistance = pickup.CollisionRadius + player.ColliderRadius;
-            if (Vector2.DistanceSquared(pickup.Position, player.Position) <= touchDistance * touchDistance)
+            if (CollisionSystem.IsPickupTouchingPlayer(pickup, player))
             {
                 PickupContent content = pickup.Content;
                 RemoveAt(i);

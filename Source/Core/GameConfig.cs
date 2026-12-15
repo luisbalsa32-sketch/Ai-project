@@ -19,6 +19,16 @@ public static class GameConfig
     {
         /// <summary>Upper bound of deltaTime so a lag spike or pause does not teleport entities.</summary>
         public const float MaxDeltaTime = 0.1f;
+
+        /// <summary>False: one Update per frame with the real (clamped) delta. True would use MonoGame's fixed 60 Hz
+        /// step, which runs several catch-up updates in one frame after a stall.</summary>
+        public const bool UseFixedTimeStep = false;
+
+        /// <summary>Wait for the monitor refresh, so the variable timestep does not spin at thousands of FPS.</summary>
+        public const bool UseVSync = true;
+
+        /// <summary>Menu animation clock wraps after this many seconds so it never loses float precision.</summary>
+        public const float AnimationClockWrap = 3600f;
     }
 
     /// <summary>Virtual resolution and window.</summary>
@@ -77,6 +87,9 @@ public static class GameConfig
 
         /// <summary>Debug builds only: toggle a 100% drop chance.</summary>
         public const Keys DebugToggleAlwaysDrop = Keys.F10;
+
+        /// <summary>Debug builds only: switch the per-hit damage log on or off.</summary>
+        public const Keys DebugToggleHitLog = Keys.L;
 
         /// <summary>Debug builds only: go to the boss phase through the normal phase flow.</summary>
         public const Keys DebugJumpToBoss = Keys.M;
@@ -530,6 +543,16 @@ public static class GameConfig
         public const float OrcRingRadius = 200f;
     }
 
+    /// <summary>Debug-build tools: logging, overlay and stress test. Unused in Release.</summary>
+    public static class DebugTools
+    {
+        /// <summary>Per-hit damage log lines start switched off (they are very frequent).</summary>
+        public const bool LogHitsByDefault = false;
+
+        /// <summary>Weight of the newest frame in the overlay's smoothed frame time (0..1).</summary>
+        public const float FrameTimeSmoothing = 0.1f;
+    }
+
     /// <summary>Debug-build phase info in the window title. Unused in Release.</summary>
     public static class DebugPhaseInfo
     {
@@ -608,6 +631,9 @@ public static class GameConfig
         public static readonly Color HpLowColor = new(220, 50, 50);
         public static readonly Color HpMidColor = new(240, 200, 60);
         public static readonly Color HpHighColor = new(80, 220, 90);
+
+        /// <summary>HP ratio at which the bar is exactly the mid color.</summary>
+        public const float HpColorMidpoint = 0.5f;
         public static readonly Color HpFlashColor = Color.White;
 
         /// <summary>The bar alternates with the flash color at this interval while the post-hit invulnerability lasts.</summary>

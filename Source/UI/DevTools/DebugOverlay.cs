@@ -47,7 +47,7 @@ public sealed class DebugOverlay
     {
         if (deltaTime > 0f)
         {
-            _framesPerSecond = MathHelper.Lerp(_framesPerSecond, 1f / deltaTime, 0.1f);
+            _framesPerSecond = MathHelper.Lerp(_framesPerSecond, 1f / deltaTime, GameConfig.DebugTools.FrameTimeSmoothing);
         }
     }
 

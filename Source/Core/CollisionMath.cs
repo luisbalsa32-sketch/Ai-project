@@ -6,6 +6,13 @@ namespace AIGame.Core;
 /// <summary>Narrow-phase geometry helpers.</summary>
 public static class CollisionMath
 {
+    /// <summary>True when two circles touch or overlap.</summary>
+    public static bool CirclesOverlap(Vector2 centerA, float radiusA, Vector2 centerB, float radiusB)
+    {
+        float touchDistance = radiusA + radiusB;
+        return Vector2.DistanceSquared(centerA, centerB) <= touchDistance * touchDistance;
+    }
+
     /// <summary>
     /// Swept test of the segment <paramref name="start"/> -> <paramref name="end"/> against a circle.
     /// <paramref name="t"/> is the first contact point along the segment (0 = start, 1 = end).

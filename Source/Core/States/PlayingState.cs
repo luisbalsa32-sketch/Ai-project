@@ -237,15 +237,16 @@ public sealed class PlayingState : IGameState
         _debugOverlay.Update(deltaTime);
 #endif
 
-        // Player death is checked first, so a frame where both happen is a Game Over, never a Victory.
-        if (!_player.IsAlive)
+        // Player death wins: a frame where both happen is a Game Over, never a Victory.
+        GameState outcome = RunOutcome.Evaluate(_player.IsAlive, _boss.IsBossDefeated, _enemies.AliveCount);
+        if (outcome != GameState.Playing)
         {
-            _stateMachine.ChangeState(GameState.GameOver);
-        }
-        else if (_boss.IsBossDefeated && _enemies.AliveCount == 0)
-        {
-            LogVictory();
-            _stateMachine.ChangeState(GameState.Victory);
+            if (outcome == GameState.Victory)
+            {
+                LogVictory();
+            }
+
+            _stateMachine.ChangeState(outcome);
         }
     }
 
@@ -319,6 +320,11 @@ public sealed class PlayingState : IGameState
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleOverlay))
         {
             _debugOverlay.IsVisible = !_debugOverlay.IsVisible;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleHitLog))
+        {
+            DebugLog.HitsEnabled = !DebugLog.HitsEnabled;
         }
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugSkipPhase))
