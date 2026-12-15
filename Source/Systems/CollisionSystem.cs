@@ -28,6 +28,9 @@ public sealed class CollisionSystem
         _hits = new ProjectileHit[maxCandidatesPerQuery];
     }
 
+    /// <summary>Raised for each player-projectile hit, with the target's position and the projectile's element.</summary>
+    public event Action<Vector2, Element>? OnEnemyHit;
+
     /// <summary>Pickup collection test: the pickup circle overlaps the player circle.</summary>
     public static bool IsPickupTouchingPlayer(Pickup pickup, Player player) =>
         CollisionMath.CirclesOverlap(pickup.Position, pickup.CollisionRadius, player.Position, player.ColliderRadius);
@@ -180,11 +183,12 @@ public sealed class CollisionSystem
         _hits[index] = hit;
     }
 
-    private static void ApplyHit(Projectile projectile, IDamageable target)
+    private void ApplyHit(Projectile projectile, IDamageable target)
     {
         float finalDamage = ComputeDamage(projectile.Damage, projectile.Element, target.Element);
         projectile.RegisterHit(target);
         target.TakeDamage(finalDamage);
+        OnEnemyHit?.Invoke(target.Position, projectile.Element);
         LogHit(projectile, target, finalDamage);
     }
 

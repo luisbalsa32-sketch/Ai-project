@@ -32,6 +32,9 @@ public sealed class Player
     /// <summary>Debug god mode: when true no damage is taken. Cleared on reset.</summary>
     public bool IgnoresDamage { get; set; }
 
+    /// <summary>Raised when a hit lands (not while invulnerable), with the damage applied.</summary>
+    public event Action<float>? OnDamaged;
+
     /// <summary>True while damage is ignored (after a hit, or in god mode).</summary>
     public bool IsInvulnerable => IgnoresDamage || InvulnerabilityTimeRemaining > 0f;
 
@@ -70,6 +73,7 @@ public sealed class Player
 
         Hp = MathF.Max(0f, Hp - amount);
         InvulnerabilityTimeRemaining = GameConfig.Player.InvulnerabilityDuration;
+        OnDamaged?.Invoke(amount);
         return true;
     }
 

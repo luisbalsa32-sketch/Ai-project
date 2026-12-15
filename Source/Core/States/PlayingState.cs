@@ -58,6 +58,9 @@ public sealed class PlayingState : IGameState
     private readonly EnemyRenderer _enemyRenderer;
     private readonly EnemyProjectileRenderer _enemyProjectileRenderer;
     private readonly CrosshairRenderer _crosshairRenderer;
+    private readonly ParticleRenderer _particleRenderer;
+    private readonly ParticleSystem _particles;
+    private readonly ScreenShake _shake;
     private readonly AnnouncementQueue _announcements;
     private readonly HudRenderer _hud;
 
@@ -71,6 +74,7 @@ public sealed class PlayingState : IGameState
 #endif
 
     private Vector2 _mouseWorld;
+    private Vector2 _mouseVirtual;
 
     /// <summary>Creates the playing state and its run objects. They are reset, not recreated, by <see cref="StartNewRun"/>.</summary>
     /// <param name="random">Shared seedable RNG (spawning, enemy elements and drops).</param>
@@ -119,6 +123,15 @@ public sealed class PlayingState : IGameState
         _enemyRenderer = new EnemyRenderer(textures.Pixel);
         _enemyProjectileRenderer = new EnemyProjectileRenderer(textures.Pixel);
         _crosshairRenderer = new CrosshairRenderer(textures.Pixel);
+        _particleRenderer = new ParticleRenderer(textures.Pixel);
+
+        // Effects get their own RNG (seeded from the shared one), so they never change the gameplay sequence.
+        var effectsRandom = new Random(random.Next());
+        _particles = new ParticleSystem(GameConfig.Effects.MaxParticles, effectsRandom);
+        _shake = new ScreenShake(effectsRandom);
+        _collision.OnEnemyHit += OnEnemyHit;
+        _enemies.OnEnemyDied += OnEnemyDiedEffects;
+        _player.OnDamaged += OnPlayerDamaged;
         _hud = new HudRenderer(textures.Pixel, font, icons, _player, _phases, _enemies, _boss, _powerUps, _announcements);
 
 #if DEBUG
@@ -162,6 +175,8 @@ public sealed class PlayingState : IGameState
         _drops.Reset();
         _playerAttack.Reset();
         _collisionGrid.Clear();
+        _particles.Clear();
+        _shake.Reset();
         Stats.Reset();
         _announcements.StartRun();
         _hud.Reset();
@@ -201,8 +216,9 @@ public sealed class PlayingState : IGameState
         _camera.Follow(_player.Position, deltaTime);
 
         // Aim after the camera has moved, so it uses the same matrix that Draw will use this frame.
-        Vector2 mouseVirtual = _virtualRenderer.WindowToVirtual(_input.MouseWindowPosition);
-        _mouseWorld = _camera.VirtualToWorld(mouseVirtual);
+        // The unshaken camera is used, so screen shake never moves the aim.
+        _mouseVirtual = _virtualRenderer.WindowToVirtual(_input.MouseWindowPosition);
+        _mouseWorld = _camera.VirtualToWorld(_mouseVirtual);
         _playerController.UpdateAim(_player, _mouseWorld);
 
 #if DEBUG
@@ -231,7 +247,9 @@ public sealed class PlayingState : IGameState
         // End of frame: dead enemies go back to the pool only now, never while a list is being iterated.
         _enemies.RemoveDead();
 
-        // HUD-side timers: only advanced here, so they freeze while paused.
+        // HUD-side timers and effects: only advanced here, so they freeze while paused.
+        _particles.Update(deltaTime);
+        _shake.Update(deltaTime);
         Stats.Update(deltaTime);
         _announcements.Update(deltaTime);
         _hud.Update(deltaTime);
@@ -274,15 +292,38 @@ public sealed class PlayingState : IGameState
 #else
         _hud.Draw(spriteBatch);
 #endif
+        _crosshairRenderer.Draw(spriteBatch, _mouseVirtual);
         spriteBatch.End();
     }
+
+    private void OnEnemyHit(Vector2 position, Element element) =>
+        _particles.Emit(position, PlaceholderTextures.GetElementColor(element), GameConfig.Effects.HitParticleCount);
+
+    private void OnEnemyDiedEffects(EnemyDiedArgs args)
+    {
+        bool isBoss = args.Type == EnemyType.Lethora;
+        int count = isBoss ? GameConfig.Effects.BossDeathParticleCount : GameConfig.Effects.DeathParticleCount;
+        _particles.Emit(args.Position, PlaceholderTextures.GetElementColor(args.Element), count);
+        if (isBoss)
+        {
+            _shake.Start(GameConfig.Effects.BossDeathShakeStrength, GameConfig.Effects.BossDeathShakeDuration);
+        }
+    }
+
+    private void OnPlayerDamaged(float amount) =>
+        _shake.Start(GameConfig.Effects.PlayerHitShakeStrength, GameConfig.Effects.PlayerHitShakeDuration);
 
     /// <summary>Draws the world only (camera space); the end screens draw it frozen under their overlay.</summary>
     public void DrawWorld(SpriteBatch spriteBatch)
     {
         Rectangle visibleWorld = _camera.VisibleWorldBounds;
 
-        spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.Transform);
+        // Shake only offsets the draw matrix; culling and aiming keep using the unshaken camera.
+        Vector2 shake = _shake.Offset;
+        visibleWorld.Inflate((int)MathF.Ceiling(MathF.Abs(shake.X)), (int)MathF.Ceiling(MathF.Abs(shake.Y)));
+        Matrix transform = _camera.Transform * Matrix.CreateTranslation(shake.X, shake.Y, 0f);
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
         _gridRenderer.Draw(spriteBatch, visibleWorld);
         _pickupRenderer.Draw(spriteBatch, _pickups, visibleWorld);
         _enemyRenderer.Draw(spriteBatch, _enemies, visibleWorld);
@@ -290,7 +331,7 @@ public sealed class PlayingState : IGameState
         _playerRenderer.Draw(spriteBatch, _player);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
-        _crosshairRenderer.Draw(spriteBatch, _mouseWorld);
+        _particleRenderer.Draw(spriteBatch, _particles, visibleWorld);
         spriteBatch.End();
     }
 

@@ -22,6 +22,9 @@ public class Game1 : Microsoft.Xna.Framework.Game
     private BitmapFont _font = null!;
     private VirtualResolutionRenderer _renderer = null!;
     private bool _isApplyingResize;
+    private Point _windowedSize = new(
+        GameConfig.Display.VirtualWidth * GameConfig.Display.InitialWindowScale,
+        GameConfig.Display.VirtualHeight * GameConfig.Display.InitialWindowScale);
 
     public Game1()
     {
@@ -68,6 +71,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
     protected override void Update(GameTime gameTime)
     {
         _input.Update();
+        HandleFullscreenToggle();
 
         float deltaTime = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, GameConfig.Time.MaxDeltaTime);
         _stateMachine.Update(deltaTime);
@@ -98,6 +102,41 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _stateMachine.Register(new RunEndedState(
             GameState.Victory, _stateMachine, _input, _textures, _font, playing, GameConfig.UI.VictoryText,
             GameConfig.UI.VictoryTitleColor, GameConfig.UI.VictoryOverlay));
+    }
+
+    // Alt+Enter: borderless fullscreen at the desktop resolution <-> the previous window size. Handled before the
+    // states, and the Enter press is consumed so it does not also start a run on the main menu.
+    private void HandleFullscreenToggle()
+    {
+        bool altDown = _input.IsKeyDown(GameConfig.Controls.FullscreenModifierLeft)
+            || _input.IsKeyDown(GameConfig.Controls.FullscreenModifierRight);
+        if (!altDown || !_input.IsKeyPressed(GameConfig.Controls.ToggleFullscreen))
+        {
+            return;
+        }
+
+        _input.ConsumePress(GameConfig.Controls.ToggleFullscreen);
+        _isApplyingResize = true;
+        if (_graphics.IsFullScreen)
+        {
+            _graphics.IsFullScreen = false;
+            _graphics.PreferredBackBufferWidth = _windowedSize.X;
+            _graphics.PreferredBackBufferHeight = _windowedSize.Y;
+        }
+        else
+        {
+            PresentationParameters parameters = GraphicsDevice.PresentationParameters;
+            _windowedSize = new Point(parameters.BackBufferWidth, parameters.BackBufferHeight);
+            DisplayMode display = GraphicsDevice.Adapter.CurrentDisplayMode;
+            _graphics.HardwareModeSwitch = false;
+            _graphics.PreferredBackBufferWidth = display.Width;
+            _graphics.PreferredBackBufferHeight = display.Height;
+            _graphics.IsFullScreen = true;
+        }
+
+        _graphics.ApplyChanges();
+        _isApplyingResize = false;
+        UpdateRendererDestination();
     }
 
     // Losing focus (alt-tab, clicking another window) pauses a run in progress.

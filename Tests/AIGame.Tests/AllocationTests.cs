@@ -1,6 +1,7 @@
 using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
+using AIGame.Rendering;
 using AIGame.Systems;
 using Microsoft.Xna.Framework;
 
@@ -49,6 +50,8 @@ public class AllocationTests
         private readonly PhaseManager _phases;
         private readonly PowerUpSystem _powerUps;
         private readonly PickupSystem _pickups;
+        private readonly ParticleSystem _particles = new(GameConfig.Effects.MaxParticles, new Random(99));
+        private readonly ScreenShake _shake = new(new Random(98));
         private float _aimAngle;
 
         public World()
@@ -62,7 +65,13 @@ public class AllocationTests
             _powerUps = new PowerUpSystem(_player, _phases);
             _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
             _ = new DropSystem(Enemies, _phases, _pickups, _random);
-            Enemies.OnEnemyDied += _ => Kills++;
+            Enemies.OnEnemyDied += args =>
+            {
+                Kills++;
+                _particles.Emit(args.Position, Color.Orange, GameConfig.Effects.DeathParticleCount);
+            };
+            _collision.OnEnemyHit += (position, _) => _particles.Emit(position, Color.Purple, GameConfig.Effects.HitParticleCount);
+            _player.OnDamaged += _ => _shake.Start(GameConfig.Effects.PlayerHitShakeStrength, GameConfig.Effects.PlayerHitShakeDuration);
 
             _player.IgnoresDamage = true;
             AddStacks(PowerUpType.Clone, 5);
@@ -110,6 +119,8 @@ public class AllocationTests
             _enemyProjectiles.Update(_player, Frame);
             _pickups.Update(_player, Frame);
             Enemies.RemoveDead();
+            _particles.Update(Frame);
+            _shake.Update(Frame);
         }
 
         private void RebuildGrid()

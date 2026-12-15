@@ -39,6 +39,60 @@ public static class GameConfig
 
         /// <summary>Initial window size as a multiple of the virtual resolution.</summary>
         public const int InitialWindowScale = 2;
+
+        /// <summary>Smallest window client area as a multiple of the virtual resolution (1 = 640x360).</summary>
+        public const int MinimumWindowScale = 1;
+    }
+
+    /// <summary>
+    /// Visual feedback only (no gameplay effect). Each effect can be switched off here. The switches are static
+    /// readonly rather than const so turning one off does not produce unreachable-code warnings.
+    /// </summary>
+    public static class Effects
+    {
+        public static readonly bool ScreenShakeEnabled = true;
+
+        public static readonly bool ParticlesEnabled = true;
+
+        public static readonly bool EnemyPopEnabled = true;
+
+        /// <summary>Shake when the player takes damage: peak offset in virtual pixels and duration in seconds.</summary>
+        public const float PlayerHitShakeStrength = 2f;
+
+        public const float PlayerHitShakeDuration = 0.2f;
+
+        /// <summary>Stronger shake when Lethora dies.</summary>
+        public const float BossDeathShakeStrength = 6f;
+
+        public const float BossDeathShakeDuration = 0.9f;
+
+        /// <summary>Hard cap on live particles; new particles are skipped while it is reached.</summary>
+        public const int MaxParticles = 600;
+
+        /// <summary>Particles per projectile hit (projectile element color) and per enemy death (enemy element color).</summary>
+        public const int HitParticleCount = 3;
+
+        public const int DeathParticleCount = 10;
+
+        /// <summary>Lethora's death burst.</summary>
+        public const int BossDeathParticleCount = 60;
+
+        public const float ParticleMinSpeed = 30f;
+
+        public const float ParticleMaxSpeed = 110f;
+
+        public const float ParticleMinLifetime = 0.25f;
+
+        public const float ParticleMaxLifetime = 0.5f;
+
+        /// <summary>Exponential slow-down per second.</summary>
+        public const float ParticleDrag = 4f;
+
+        /// <summary>Particle square size in virtual pixels.</summary>
+        public const int ParticleSize = 2;
+
+        /// <summary>Extra size (fraction of the body) an enemy shows at the start of its hit flash, shrinking to 0.</summary>
+        public const float EnemyPopScale = 0.25f;
     }
 
     /// <summary>Key bindings.</summary>
@@ -51,6 +105,13 @@ public static class GameConfig
         public const Keys Start = Keys.Enter;
         public const Keys Pause = Keys.Escape;
         public const Keys Restart = Keys.R;
+
+        /// <summary>Alt (either) + this key toggles borderless fullscreen / windowed.</summary>
+        public const Keys ToggleFullscreen = Keys.Enter;
+
+        public const Keys FullscreenModifierLeft = Keys.LeftAlt;
+
+        public const Keys FullscreenModifierRight = Keys.RightAlt;
 
         /// <summary>Quits the game from the main menu.</summary>
         public const Keys Quit = Keys.Escape;

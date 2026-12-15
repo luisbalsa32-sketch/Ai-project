@@ -41,14 +41,14 @@ public sealed class EnemyRenderer
         int size = GameConfig.Enemies.GetDrawSize(enemy.Type);
         int x = (int)MathF.Round(enemy.Position.X) - (size / 2);
         int y = (int)MathF.Round(enemy.Position.Y) - (size / 2);
-        var body = new Rectangle(x, y, size, size);
+        var body = PopBody(enemy, x, y, size);
         bool isBoss = enemy.Type == EnemyType.Lethora;
 
         // Lethora wears a crown instead of the small HP bar; her HP is on the screen-space boss bar.
         int top = isBoss
             ? y - GameConfig.Boss.CrownBaseHeight - GameConfig.Boss.CrownSpikeHeight
             : y - GameConfig.Enemies.HpBarGap - GameConfig.Enemies.HpBarHeight;
-        var drawnArea = new Rectangle(x, top, size, body.Bottom - top);
+        var drawnArea = Rectangle.Union(new Rectangle(x, top, size, body.Bottom - top), body);
         if (!visibleWorld.Intersects(drawnArea))
         {
             return;
@@ -71,6 +71,19 @@ public sealed class EnemyRenderer
         {
             DrawHpBar(spriteBatch, enemy, x, top, size);
         }
+    }
+
+    // The body grows a little at the start of the hit flash and shrinks back as the flash ends (draw only, no knockback).
+    private static Rectangle PopBody(Enemy enemy, int x, int y, int size)
+    {
+        float flash = enemy.HitFlashTimeRemaining / GameConfig.Enemies.HitFlashDuration;
+        if (!GameConfig.Effects.EnemyPopEnabled || flash <= 0f)
+        {
+            return new Rectangle(x, y, size, size);
+        }
+
+        int grow = (int)MathF.Round(size * GameConfig.Effects.EnemyPopScale * flash / 2f);
+        return new Rectangle(x - grow, y - grow, size + (2 * grow), size + (2 * grow));
     }
 
     // A base band on top of the body with three spikes: left, centre and right.
