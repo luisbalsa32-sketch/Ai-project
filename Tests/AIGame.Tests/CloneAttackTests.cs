@@ -91,7 +91,7 @@ public class CloneAttackTests
         {
             Projectile projectile = projectiles.GetActive(i);
             Assert.Equal(Element.Fire, projectile.Element);
-            Assert.Equal(150f * GameConfig.PowerUps.CloneDamageMultiplier, projectile.Damage);
+            Assert.Equal(player.Stats.BaseDamage * 1.5f * GameConfig.PowerUps.CloneDamageMultiplier, projectile.Damage);
             if (projectile.Direction.X > 0f)
             {
                 forward++;

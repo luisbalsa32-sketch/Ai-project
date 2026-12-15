@@ -15,7 +15,7 @@ public class PlayerTests
         Assert.Equal(Element.Arcane, player.Element);
         Assert.Equal(500f, player.MaxHp);
         Assert.Equal(player.MaxHp, player.Hp);
-        Assert.Equal(100f, player.Stats.BaseDamage);
+        Assert.Equal(150f, player.Stats.BaseDamage);
         Assert.Equal(1f, player.Stats.AttacksPerSecond);
         Assert.Equal(GameConfig.Player.ColliderRadius, player.ColliderRadius);
     }

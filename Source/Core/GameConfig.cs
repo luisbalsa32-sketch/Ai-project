@@ -279,7 +279,8 @@ public static class GameConfig
         private static readonly EnemyStats[] StatsByType =
         {
             // Orc: chases, melee only. The design value was 40 dmg at 3/s, but the player's 0.5 s invulnerability
-            // caps landed hits at 2/s, so it attacks 2/s and the third hit's damage is split over the two (60 each).
+            // capped landed hits at 2/s, so it attacks 2/s and the third hit's damage is split over the two (60 each).
+            // The invulnerability is now 0.3 s (approved balance change), so every Orc attack lands: still 2 hits/s.
             new(MaxHp: 300, Damage: 60f, AttacksPerSecond: 2f, MoveSpeed: 90f,
                 MeleeRange: 20f, RangedAttackRange: 0f, RangedAttackCooldown: 0f,
                 KeepDistance: 0f, KeepDistanceTolerance: 0f, ColliderRadius: 6f),

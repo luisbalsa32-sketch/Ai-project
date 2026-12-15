@@ -65,10 +65,10 @@ Enemy and boss attacks have no elemental modifier against the player (flat damag
 4. Player
 Starts as Arcane. The element only changes through type-change pickups. It never resets (not on phase change, not on timer).
 Move speed: 140 px/s (virtual resolution pixels).
-Fires automatically toward the mouse at the attack rate. 0.5 s of invulnerability after taking damage.
+Fires automatically toward the mouse at the attack rate. 0.3 s of invulnerability after taking damage (was 0.5 s; changed after the balance review, see BALANCE.md).
 Projectile: speed 400 px/s, range 400 px, pierces up to 10 enemies, hits each enemy once.
-Phase	Max HP	Base damage	Attack rate
-1	500	100	1/s
+Phase	Max HP	Base damage	Attack rate (Phase 1 damage was 100; changed after the balance review)
+1	500	150	1/s
 2	700	400	1/s
 3 (and boss fight)	1500	700	1/s
 
@@ -79,10 +79,10 @@ On phase change: HP is fully restored to the new max, and the 5 timed power-ups 
 Each enemy type exists in 3 elemental variants (Arcane / Fire / Lightning), e.g. "Fire Orc". Variants only change element and color; stats are identical. Element is rolled 33% each at spawn. Enemy projectile speed: 220 px/s.
 
 Type	HP	Damage	Attack rate	Move speed	Behavior
-Orc	300	60	2/s	90	Chases the player and attacks in melee (range 20). Originally 40 dmg at 3/s; changed because the player's 0.5 s invulnerability caps landed hits at 2/s, so the third hit's damage is split over the two
+Orc	300	60	2/s	90	Chases the player and attacks in melee (range 20). Originally 40 dmg at 3/s; changed because the player's 0.5 s invulnerability caps landed hits at 2/s, so the third hit's damage is split over the two. With the current 0.3 s invulnerability every Orc attack lands (still 2 hits/s)
 Demon	800	100	1/s	110	Chases. Melee range 28 (no cooldown) + long-range attack (range 180, 3 s cooldown). The long-range attack is always prioritized when off cooldown
 Dragon	2500	200	1/s	60	Ranged only. Keeps ~200 px from the player and shoots
-Lethora (boss, Arcane)	7000	300	1/s	50	Ranged only. Keeps ~240 px from the player and shoots
+Lethora (boss, Arcane)	30000 (was 7000; changed after the balance review)	300	1/s	50	Ranged only. Keeps ~240 px from the player and shoots
 6. Phases, spawning and enemy intensity
 Phases: Phase 1, Phase 2, Phase 3 (120 s each, same map) then the Boss phase.
 Spawn probabilities per phase (enemy type chosen per enemy, individually):
@@ -129,7 +129,7 @@ Build, fix all warnings you introduced, and run.
 End each task with a short summary: files created/changed, how to test it manually, and any assumptions or open questions.
 11. Current status
 
-All of sections 1-9 are implemented and playable from the main menu to Victory / Game Over. The design values above are unchanged; balance proposals are in BALANCE.md and wait for approval.
+All of sections 1-9 are implemented and playable from the main menu to Victory / Game Over. The design values above include the three approved balance changes from BALANCE.md (Lethora HP 30000, Phase 1 damage 150, invulnerability 0.3 s).
 
 Note: the projects target net10.0-windows (MonoGame 3.8.6, WindowsDX12), not .NET 8 as section 1 says.
 
@@ -169,4 +169,4 @@ Known limitations:
 Art and text are code-generated placeholders; there is no sound.
 Only the WindowsDX12 platform project is set up and tested.
 Extra projectiles and clones add no damage against Dragons and Lethora at their keep distance (see BALANCE.md).
-Lethora's HP (7000) makes the boss fight very short; see the proposal in BALANCE.md.
+The approved balance values (BALANCE.md section 6) are computed, not yet play-tested.

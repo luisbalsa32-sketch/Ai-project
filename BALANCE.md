@@ -1,7 +1,8 @@
 # Balance review
 
-Report only: **no value has been changed**. The proposals at the end are waiting for approval.
-All numbers come from `Source/Core/GameConfig.cs` as of this commit; every result below is computed from them.
+**Status: all three proposals in section 6 were approved and applied** (Lethora HP 30000, Phase 1 base damage 150,
+invulnerability 0.3 s). Sections 1-5 describe the values **before** that change, which is what the analysis was
+based on; section 7 gives the main results with the new values.
 
 ## 1. Current values
 
@@ -109,7 +110,7 @@ damage per second the player can receive is therefore 2 x the damage of the hits
 | 1 Orc, or any number of Orcs | 120 | 4.2 s | 5.8 s | 12.5 s |
 | Demons (2+ in reach) | 200 | 2.5 s | 3.5 s | 7.5 s |
 | Dragons (2+ in range) | 400 | - | 1.8 s | 3.8 s |
-| Lethora + Dragons | up to 600 | - | - | 2.5 s |
+| Lethora + Dragons (her 300 once per second + one Dragon hit) | 500 | - | - | 3.0 s |
 
 Times are "until death if every possible hit lands". One Regeneration stack heals 10 HP/s; 5 stacks cancel 40% of
 an Orc crowd. A single Orc already reaches the cap (2 x 60 = 120 DPS), so **a crowd of 12 Orcs deals exactly as
@@ -151,7 +152,7 @@ much damage as one Orc**. Crowds only add danger by blocking movement and by mix
 4. **Extra projectiles and clones are useless against Lethora and Dragons at their keep distance.** This is
    information only: they are crowd tools by design.
 
-## 6. Proposed changes (waiting for approval)
+## 6. Proposed changes (approved and applied)
 
 | # | Value | Current | Proposed | Reason |
 |---|---|---|---|---|
@@ -159,5 +160,24 @@ much damage as one Orc**. Crowds only add danger by blocking movement and by mix
 | 2 | Phase 1 `BaseDamage` | 100 | **150** | Orc 2 hits (1 s), Demon 6 hits (5 s). A Phase 1 group lasts 12.5 s, the same as Phase 2 (12.6 s), so the curve becomes 12.5 / 12.6 / 17.3 s instead of dipping in Phase 2. |
 | 3 | `Player.InvulnerabilityDuration` | 0.5 s | **0.3 s** (optional) | Raises the cap to 3.3 hits/s, so crowds start to matter: 2+ Orcs reach 200 DPS. A single Orc keeps its approved 2 hits/s (120 DPS) because its own rate is below the new cap, so the Orc change stays as approved. |
 
-If proposal 1 is approved, AGENTS.md section 5 would also need Lethora's HP updated. Proposals 2 and 3 also
-change values written in AGENTS.md (section 4).
+AGENTS.md sections 4 and 5 were updated with the new values.
+
+## 7. Results with the approved values
+
+| | Before | After |
+|---|---|---|
+| Lethora, Arcane (neutral), no stacks | 10 hits / 9 s | 43 hits / 42 s |
+| Lethora, Fire (best), no stacks | 7 hits / 6 s | 29 hits / 28 s |
+| Lethora, Lightning (worst), no stacks | 20 hits / 19 s | 86 hits / 85 s |
+| Lethora, neutral, 5 Damage + 5 Fire Rate | 5 hits / 1.8 s | 20 hits / 8.4 s |
+| Phase 1 Orc / Demon (neutral) | 3 hits / 2 s, 8 hits / 7 s | 2 hits / 1 s, 6 hits / 5 s |
+| Group lifetime, no pierce: Phase 1 / 2 / 3 | 18.8 / 12.6 / 17.3 s | 12.5 / 12.6 / 17.3 s |
+| Max landed hits on the player | 2 per second | 3.3 per second |
+| One Orc / 2+ Orcs, max DPS on the player | 120 / 120 | 120 / 200 |
+| Demon crowd / Dragon crowd, max DPS (2 needed before, 4 after) | 200 / 400 | 333 / 667 |
+| Lethora + Dragons, max DPS (her 1 hit/s, the rest from Dragons) | 500 | 767 |
+
+Side effect of the shorter invulnerability: a single Orc now lands every one of its attacks (2 hits/s exactly);
+before, the 0.5 s window could block one hit when the timings lined up. Large crowds of Demons and Dragons can hit
+about 1.7 times harder than before, so Phases 2 and 3 are more dangerous when the player is surrounded. Phase 3
+time to die when fully surrounded: Demon crowd 4.5 s (was 7.5 s), Dragon crowd 2.2 s (was 3.8 s).

@@ -72,10 +72,12 @@ public class EnemyBehaviorTests
         var context = new EnemyAttackContext(projectiles);
         var orc = CreateEnemy(EnemyType.Orc, player.Position + new Vector2(20f, 0f));
 
-        // Hits at t = 0, 0.5, 1.0, 1.5: each lands exactly when the previous invulnerability ends.
+        // Attacks at t = 1/64, 0.5, 1.0, 1.5 and 2.0 s. The invulnerability (0.3 s) always ends before the next
+        // attack, so every attack lands: exactly 2 hits per second.
+        Assert.True(GameConfig.Player.InvulnerabilityDuration < 1f / GameConfig.Enemies.GetStats(EnemyType.Orc).AttacksPerSecond);
         Run(new MeleeChaseBehavior(), orc, player, context, 2f, ExactFrame);
 
-        Assert.Equal(player.MaxHp - (4 * 60f), player.Hp);
+        Assert.Equal(player.MaxHp - (5 * 60f), player.Hp);
     }
 
     [Theory]
