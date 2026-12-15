@@ -80,7 +80,13 @@ public sealed class DebugEnemySpawner
         }
     }
 
-    private static void LogEnemyDied(EnemyDiedArgs args) =>
-        Debug.WriteLine($"[Died] {args.Element} {args.Type} at ({args.Position.X:0}, {args.Position.Y:0}), group {args.GroupId}");
+    private static void LogEnemyDied(EnemyDiedArgs args)
+    {
+        if (DebugLog.VerboseEnabled)
+        {
+            DebugLog.Write(
+                $"[Died] {args.Element} {args.Type} at ({args.Position.X:0}, {args.Position.Y:0}), group {args.GroupId}");
+        }
+    }
 }
 #endif

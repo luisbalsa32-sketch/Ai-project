@@ -1,0 +1,132 @@
+using AIGame.Core;
+using AIGame.Core.Enums;
+using AIGame.Entities;
+using AIGame.Systems;
+using Microsoft.Xna.Framework;
+
+namespace AIGame.Tests;
+
+/// <summary>
+/// Headless worst case: the gameplay systems wired and updated in the same order as PlayingState, with the enemy
+/// cap filled, 5 clones, extra projectiles and fire-rate stacks. After a warm-up, a long stretch of frames must not
+/// allocate any managed memory.
+/// </summary>
+public class AllocationTests
+{
+    private const float Frame = 1f / 60f;
+
+    [Fact]
+    public void GameplayUpdate_AtFullLoad_AllocatesNothing_AfterWarmUp()
+    {
+        var world = new World();
+        world.Run(seconds: 5f);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        world.Run(seconds: 10f);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(world.Enemies.AliveCount > 100, "The stress load must actually be on the field.");
+        Assert.True(world.Kills > 0, "Enemies must be dying (drops, pickups and refills exercised).");
+        Assert.Equal(0, allocated);
+    }
+
+    private sealed class World
+    {
+        private readonly Random _random = new(1234);
+        private readonly Player _player = new();
+        private readonly SpatialHashGrid _grid = new(
+            GameConfig.Collision.GridCellSize,
+            GameConfig.Collision.GridBucketCount,
+            GameConfig.Collision.MaxColliders,
+            GameConfig.Collision.MaxGridEntries);
+
+        private readonly CollisionSystem _collision;
+        private readonly ProjectileSystem _projectiles;
+        private readonly CloneSystem _clones = new(GameConfig.PowerUps.MaxStacksPerType);
+        private readonly PlayerAttackSystem _attack;
+        private readonly EnemyProjectileSystem _enemyProjectiles;
+        private readonly EnemyAttackContext _enemyAttacks;
+        private readonly PhaseManager _phases;
+        private readonly PowerUpSystem _powerUps;
+        private readonly PickupSystem _pickups;
+        private float _aimAngle;
+
+        public World()
+        {
+            _collision = new CollisionSystem(_grid, GameConfig.Collision.MaxCandidatesPerQuery);
+            _projectiles = new ProjectileSystem(_collision, GameConfig.Projectiles.PoolCapacity);
+            _attack = new PlayerAttackSystem(_projectiles, _clones);
+            _enemyProjectiles = new EnemyProjectileSystem(_collision, GameConfig.Enemies.ProjectilePoolCapacity);
+            _enemyAttacks = new EnemyAttackContext(_enemyProjectiles);
+            _phases = new PhaseManager(_player);
+            _powerUps = new PowerUpSystem(_player, _phases);
+            _pickups = new PickupSystem(_powerUps, GameConfig.Pickups.MaxPickups);
+            _ = new DropSystem(Enemies, _phases, _pickups, _random);
+            Enemies.OnEnemyDied += _ => Kills++;
+
+            _player.IgnoresDamage = true;
+            AddStacks(PowerUpType.Clone, 5);
+            AddStacks(PowerUpType.ExtraProjectile, 4);
+            AddStacks(PowerUpType.FireRate, 4);
+        }
+
+        public EnemySystem Enemies { get; } = new(GameConfig.MaxEnemies);
+
+        public int Kills { get; private set; }
+
+        public void Run(float seconds)
+        {
+            int frames = (int)(seconds / Frame);
+            for (int i = 0; i < frames; i++)
+            {
+                Step();
+            }
+        }
+
+        private void AddStacks(PowerUpType type, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                _powerUps.AddStack(type);
+            }
+        }
+
+        private void Step()
+        {
+            FillEnemies();
+
+            // Sweep the aim around, so shots and clones hit enemies on every side.
+            _aimAngle += Frame;
+            _player.UpdateTimers(Frame);
+            _player.AimDirection = new Vector2(MathF.Cos(_aimAngle), MathF.Sin(_aimAngle));
+
+            Enemies.Update(_player, _enemyAttacks, Frame);
+            RebuildGrid();
+            _collision.SeparateEnemies(Enemies, Frame);
+            RebuildGrid();
+            _clones.Update(_player, Frame);
+            _attack.Update(_player, Frame);
+            _projectiles.Update(Frame);
+            _enemyProjectiles.Update(_player, Frame);
+            _pickups.Update(_player, Frame);
+            Enemies.RemoveDead();
+        }
+
+        private void RebuildGrid()
+        {
+            _grid.Clear();
+            Enemies.RegisterColliders(_grid);
+        }
+
+        // Keeps the field at the cap with a ring of random enemies at 150 px, like the P stress test.
+        private void FillEnemies()
+        {
+            for (int free = Enemies.AvailableSlots; free > 0; free--)
+            {
+                float angle = (float)(_random.NextDouble() * MathHelper.TwoPi);
+                var position = _player.Position + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 150f);
+                Enemies.Spawn((EnemyType)_random.Next(GameConfig.Enemies.RegularTypeCount), ElementRules.RollRandom(_random), position);
+            }
+        }
+    }
+}

@@ -129,9 +129,15 @@ public sealed class PickupSystem
         _pool.Return(pickup);
     }
 
+    // Frequent (a share of all kills), so only formatted in verbose mode.
     [Conditional("DEBUG")]
-    private static void LogSpawned(PickupContent content) =>
-        Debug.WriteLine(content.Kind == PickupKind.TimedPowerUp
-            ? $"[Pickup] spawned power-up {content.PowerUp}"
-            : $"[Pickup] spawned type-change {content.Element}");
+    private static void LogSpawned(PickupContent content)
+    {
+        if (DebugLog.VerboseEnabled)
+        {
+            DebugLog.Write(content.Kind == PickupKind.TimedPowerUp
+                ? $"[Pickup] spawned power-up {content.PowerUp}"
+                : $"[Pickup] spawned type-change {content.Element}");
+        }
+    }
 }

@@ -9,10 +9,11 @@ namespace AIGame.Core;
 public static class DebugLog
 {
     /// <summary>
-    /// Whether the per-hit damage lines are written. They are very frequent, so they are off by default; Debug builds
-    /// toggle them with <see cref="GameConfig.Controls.DebugToggleHitLog"/>.
+    /// Whether the frequent lines (every hit, every death) are written. They would flood the output and distort the
+    /// overlay's allocation readout, so they are off by default; Debug builds toggle them with
+    /// <see cref="GameConfig.Controls.DebugToggleVerboseLog"/>.
     /// </summary>
-    public static bool HitsEnabled { get; set; } = GameConfig.DebugTools.LogHitsByDefault;
+    public static bool VerboseEnabled { get; set; } = GameConfig.DebugTools.VerboseLogByDefault;
 
     /// <summary>Writes one line to the debug output (Debug builds only).</summary>
     [Conditional("DEBUG")]

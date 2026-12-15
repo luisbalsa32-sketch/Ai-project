@@ -66,6 +66,7 @@ public sealed class PlayingState : IGameState
     private readonly DebugPowerUpTools _debugPowerUps;
     private readonly DebugPhaseInfo _debugPhaseInfo;
     private readonly DebugOverlay _debugOverlay;
+    private readonly DebugStressTest _debugStress;
     private bool _isHudHidden;
 #endif
 
@@ -126,6 +127,7 @@ public sealed class PlayingState : IGameState
         _debugPhaseInfo = new DebugPhaseInfo(
             setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups, _boss);
         _debugOverlay = new DebugOverlay(font, _phases, _enemies, _projectiles, _enemyProjectiles, _pickups, _groups);
+        _debugStress = new DebugStressTest(_enemies, _powerUps, random);
 #endif
 
         StartNewRun();
@@ -165,6 +167,7 @@ public sealed class PlayingState : IGameState
         _hud.Reset();
 #if DEBUG
         _debugPhaseInfo.Reset();
+        _debugStress.Reset();
 #endif
     }
 
@@ -205,6 +208,7 @@ public sealed class PlayingState : IGameState
 #if DEBUG
         _debugSpawner.Update(_input, _player, _mouseWorld);
         _debugPowerUps.Update(_input, _mouseWorld);
+        _debugStress.Update(_player);
 #endif
 
         _phases.Update(deltaTime, _enemies.AliveCount);
@@ -322,9 +326,14 @@ public sealed class PlayingState : IGameState
             _debugOverlay.IsVisible = !_debugOverlay.IsVisible;
         }
 
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleHitLog))
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleVerboseLog))
         {
-            DebugLog.HitsEnabled = !DebugLog.HitsEnabled;
+            DebugLog.VerboseEnabled = !DebugLog.VerboseEnabled;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugStressTest))
+        {
+            _debugStress.Toggle(_player);
         }
 
         if (_input.IsKeyPressed(GameConfig.Controls.DebugSkipPhase))

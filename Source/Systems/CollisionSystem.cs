@@ -192,7 +192,7 @@ public sealed class CollisionSystem
     [Conditional("DEBUG")]
     private static void LogHit(Projectile projectile, IDamageable target, float finalDamage)
     {
-        if (!DebugLog.HitsEnabled)
+        if (!DebugLog.VerboseEnabled)
         {
             return;
         }

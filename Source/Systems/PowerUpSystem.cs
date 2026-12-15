@@ -154,20 +154,37 @@ public sealed class PowerUpSystem
         LogModifiers(modifiers);
     }
 
+    // Pickups, expiries and modifier changes are frequent, so these lines are only formatted in verbose mode.
     [Conditional("DEBUG")]
-    private static void LogCollected(PickupContent content) =>
-        Debug.WriteLine(content.Kind == PickupKind.TimedPowerUp
-            ? $"[Pickup] collected power-up {content.PowerUp}"
-            : $"[Pickup] collected type-change {content.Element}");
+    private static void LogCollected(PickupContent content)
+    {
+        if (DebugLog.VerboseEnabled)
+        {
+            DebugLog.Write(content.Kind == PickupKind.TimedPowerUp
+                ? $"[Pickup] collected power-up {content.PowerUp}"
+                : $"[Pickup] collected type-change {content.Element}");
+        }
+    }
 
     [Conditional("DEBUG")]
-    private static void LogStackExpired(PowerUpType type) => Debug.WriteLine($"[PowerUp] {type} stack expired");
+    private static void LogStackExpired(PowerUpType type)
+    {
+        if (DebugLog.VerboseEnabled)
+        {
+            DebugLog.Write($"[PowerUp] {type} stack expired");
+        }
+    }
 
     [Conditional("DEBUG")]
-    private static void LogModifiers(PlayerModifiers modifiers) =>
-        Debug.WriteLine(
-            $"[PowerUp] modifiers: fire rate +{modifiers.FireRateBonus:P0}, damage +{modifiers.DamageBonus:P0}, " +
-            $"extra projectiles {modifiers.ExtraProjectiles}, clones {modifiers.CloneCount}");
+    private static void LogModifiers(PlayerModifiers modifiers)
+    {
+        if (DebugLog.VerboseEnabled)
+        {
+            DebugLog.Write(
+                $"[PowerUp] modifiers: fire rate +{modifiers.FireRateBonus:P0}, damage +{modifiers.DamageBonus:P0}, " +
+                $"extra projectiles {modifiers.ExtraProjectiles}, clones {modifiers.CloneCount}");
+        }
+    }
 
     [Conditional("DEBUG")]
     private static void LogPhaseReset(PhaseId newPhase) =>

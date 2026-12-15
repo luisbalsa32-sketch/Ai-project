@@ -1,4 +1,5 @@
 #if DEBUG
+using System;
 using AIGame.Core;
 using AIGame.Systems;
 using Microsoft.Xna.Framework;
@@ -7,11 +8,15 @@ using Microsoft.Xna.Framework.Graphics;
 namespace AIGame.UI.DevTools;
 
 /// <summary>
-/// Debug-only text overlay (top-right): FPS, enemies alive, projectiles, pickups, active groups and the current
-/// enemy intensity. It builds strings, so it only does so while it is visible.
+/// Debug-only text overlay (top-right): frame time, FPS, GC collections per generation, managed bytes allocated per
+/// second, enemies, projectiles, pickups, active groups and the current enemy intensity. The text is written into a
+/// reusable buffer, so the overlay itself allocates nothing and the allocation readout stays honest.
 /// </summary>
 public sealed class DebugOverlay
 {
+    private const int KilobyteSize = 1024;
+    private const float MillisecondsPerSecond = 1000f;
+
     private readonly BitmapFont _font;
     private readonly PhaseManager _phases;
     private readonly EnemySystem _enemies;
@@ -19,7 +24,14 @@ public sealed class DebugOverlay
     private readonly EnemyProjectileSystem _enemyProjectiles;
     private readonly PickupSystem _pickups;
     private readonly EnemyGroupTracker _groups;
-    private float _framesPerSecond;
+    private readonly TextBuffer _text = new();
+
+    private float _windowTime;
+    private int _windowFrames;
+    private long _windowStartBytes;
+    private float _averageFrameMs;
+    private int _framesPerSecond;
+    private int _allocatedKbPerSecond;
 
     /// <summary>Creates the overlay.</summary>
     public DebugOverlay(
@@ -38,17 +50,28 @@ public sealed class DebugOverlay
         _enemyProjectiles = enemyProjectiles;
         _pickups = pickups;
         _groups = groups;
+        _windowStartBytes = GC.GetAllocatedBytesForCurrentThread();
     }
 
     public bool IsVisible { get; set; }
 
-    /// <summary>Smooths the frame rate from the frame time.</summary>
+    /// <summary>Accumulates frame times and, once per measuring window, the frame and allocation averages.</summary>
     public void Update(float deltaTime)
     {
-        if (deltaTime > 0f)
+        _windowTime += deltaTime;
+        _windowFrames++;
+        if (_windowTime < GameConfig.DebugTools.MeasureWindow)
         {
-            _framesPerSecond = MathHelper.Lerp(_framesPerSecond, 1f / deltaTime, GameConfig.DebugTools.FrameTimeSmoothing);
+            return;
         }
+
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        _averageFrameMs = _windowTime / _windowFrames * MillisecondsPerSecond;
+        _framesPerSecond = (int)MathF.Round(_windowFrames / _windowTime);
+        _allocatedKbPerSecond = (int)((bytes - _windowStartBytes) / _windowTime / KilobyteSize);
+        _windowTime = 0f;
+        _windowFrames = 0;
+        _windowStartBytes = bytes;
     }
 
     /// <summary>Draws the overlay if visible. Call inside a batch without the camera transform.</summary>
@@ -59,18 +82,33 @@ public sealed class DebugOverlay
             return;
         }
 
-        int right = GameConfig.Display.VirtualWidth - GameConfig.UI.Margin;
         int y = GameConfig.UI.Margin;
         int line = GameConfig.UI.DebugOverlayLineHeight;
-        Color color = GameConfig.UI.DebugOverlayColor;
 
-        _font.DrawStringRight(spriteBatch, $"FPS {_framesPerSecond:0}", right, y, color, shadow: true);
-        _font.DrawStringRight(spriteBatch, $"ENEMIES {_enemies.AliveCount}", right, y + line, color, shadow: true);
-        _font.DrawStringRight(
-            spriteBatch, $"PROJECTILES {_projectiles.ActiveCount} / {_enemyProjectiles.ActiveCount}", right, y + (2 * line), color, shadow: true);
-        _font.DrawStringRight(spriteBatch, $"PICKUPS {_pickups.ActiveCount}", right, y + (3 * line), color, shadow: true);
-        _font.DrawStringRight(spriteBatch, $"GROUPS {_groups.ActiveCount}", right, y + (4 * line), color, shadow: true);
-        _font.DrawStringRight(spriteBatch, $"INTENSITY {_phases.CurrentIntensity:0.0}", right, y + (5 * line), color, shadow: true);
+        _text.Clear().Append("FRAME ").AppendTenths(_averageFrameMs).Append(" MS  FPS ").Append(_framesPerSecond);
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("GC ").Append(GC.CollectionCount(0)).Append(" / ").Append(GC.CollectionCount(1))
+            .Append(" / ").Append(GC.CollectionCount(2));
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("ALLOC ").Append(_allocatedKbPerSecond).Append(" KB/S");
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("ENEMIES ").Append(_enemies.AliveCount);
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("PROJECTILES ").Append(_projectiles.ActiveCount).Append(" / ").Append(_enemyProjectiles.ActiveCount);
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("PICKUPS ").Append(_pickups.ActiveCount);
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("GROUPS ").Append(_groups.ActiveCount);
+        DrawLine(spriteBatch, ref y, line);
+        _text.Clear().Append("INTENSITY ").AppendTenths(_phases.CurrentIntensity);
+        DrawLine(spriteBatch, ref y, line);
+    }
+
+    private void DrawLine(SpriteBatch spriteBatch, ref int y, int line)
+    {
+        int right = GameConfig.Display.VirtualWidth - GameConfig.UI.Margin;
+        _font.DrawStringRight(spriteBatch, _text.AsSpan(), right, y, GameConfig.UI.DebugOverlayColor, shadow: true);
+        y += line;
     }
 }
 #endif

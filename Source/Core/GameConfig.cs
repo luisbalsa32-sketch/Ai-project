@@ -88,8 +88,11 @@ public static class GameConfig
         /// <summary>Debug builds only: toggle a 100% drop chance.</summary>
         public const Keys DebugToggleAlwaysDrop = Keys.F10;
 
-        /// <summary>Debug builds only: switch the per-hit damage log on or off.</summary>
-        public const Keys DebugToggleHitLog = Keys.L;
+        /// <summary>Debug builds only: switch the frequent log lines (hits, deaths) on or off.</summary>
+        public const Keys DebugToggleVerboseLog = Keys.L;
+
+        /// <summary>Debug builds only: worst-case stress test (enemy cap, clones, extra projectiles, god mode).</summary>
+        public const Keys DebugStressTest = Keys.P;
 
         /// <summary>Debug builds only: go to the boss phase through the normal phase flow.</summary>
         public const Keys DebugJumpToBoss = Keys.M;
@@ -546,11 +549,23 @@ public static class GameConfig
     /// <summary>Debug-build tools: logging, overlay and stress test. Unused in Release.</summary>
     public static class DebugTools
     {
-        /// <summary>Per-hit damage log lines start switched off (they are very frequent).</summary>
-        public const bool LogHitsByDefault = false;
+        /// <summary>The frequent log lines (every hit, every death) start switched off.</summary>
+        public const bool VerboseLogByDefault = false;
 
-        /// <summary>Weight of the newest frame in the overlay's smoothed frame time (0..1).</summary>
-        public const float FrameTimeSmoothing = 0.1f;
+        /// <summary>Seconds over which the overlay averages frame time, FPS and allocated bytes.</summary>
+        public const float MeasureWindow = 1f;
+
+        /// <summary>Stress test: distance from the player at which the replacement enemies appear.</summary>
+        public const float StressSpawnRadius = 220f;
+
+        /// <summary>Stress test: power-up stacks kept active.</summary>
+        public const int StressCloneStacks = 5;
+
+        public const int StressExtraProjectileStacks = 4;
+
+        public const int StressFireRateStacks = 4;
+
+        public const int StressDamageStacks = 4;
     }
 
     /// <summary>Debug-build phase info in the window title. Unused in Release.</summary>
