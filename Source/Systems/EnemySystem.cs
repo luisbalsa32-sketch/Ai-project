@@ -111,6 +111,8 @@ public sealed class EnemySystem
 
             enemy.UpdateTimers(deltaTime);
             _behaviorsByType[(int)enemy.Type].Update(enemy, player, attacks, deltaTime);
+            enemy.FacingLeft = FacingRules.ResolveFacingLeft(
+                enemy.FacingLeft, player.Position.X - enemy.Position.X, GameConfig.Sprites.EnemyFacingDeadZone);
         }
     }
 

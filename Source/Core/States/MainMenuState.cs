@@ -25,7 +25,7 @@ public sealed class MainMenuState : IGameState
     private readonly InputManager _input;
     private readonly PlaceholderTextures _textures;
     private readonly BitmapFont _font;
-    private readonly WorldGridRenderer _grid;
+    private readonly GroundRenderer _ground;
     private readonly PlayingState _playing;
     private readonly Action _quitGame;
     private float _elapsed;
@@ -35,6 +35,7 @@ public sealed class MainMenuState : IGameState
         GameStateMachine stateMachine,
         InputManager input,
         PlaceholderTextures textures,
+        SpriteLibrary sprites,
         BitmapFont font,
         PlayingState playing,
         Action quitGame)
@@ -43,7 +44,7 @@ public sealed class MainMenuState : IGameState
         _input = input;
         _textures = textures;
         _font = font;
-        _grid = new WorldGridRenderer(textures.Pixel);
+        _ground = new GroundRenderer(sprites, new WorldGridRenderer(textures.Pixel));
         _playing = playing;
         _quitGame = quitGame;
     }
@@ -124,7 +125,7 @@ public sealed class MainMenuState : IGameState
         var visible = new Rectangle(x, y, GameConfig.Display.VirtualWidth, GameConfig.Display.VirtualHeight);
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Matrix.CreateTranslation(-x, -y, 0f));
-        _grid.Draw(spriteBatch, visible);
+        _ground.Draw(spriteBatch, visible, useTiles: true);
         spriteBatch.End();
     }
 }

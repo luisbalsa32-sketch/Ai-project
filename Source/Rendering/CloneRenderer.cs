@@ -1,13 +1,12 @@
 using System;
 using AIGame.Core;
 using AIGame.Entities;
-using AIGame.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Rendering;
 
-/// <summary>Draws clones as smaller, semi-transparent copies of the player placeholder in the current element color.</summary>
+/// <summary>Draws a clone placeholder: a smaller, semi-transparent square in the player's element color.</summary>
 public sealed class CloneRenderer
 {
     private readonly Texture2D _pixel;
@@ -18,21 +17,18 @@ public sealed class CloneRenderer
         _pixel = pixel;
     }
 
-    /// <summary>Draws the clones. Call inside a camera-transformed batch.</summary>
-    public void Draw(SpriteBatch spriteBatch, CloneSystem clones, Player player, Rectangle visibleWorld)
+    /// <summary>Area covered by a clone placeholder, for culling.</summary>
+    public static Rectangle GetPlaceholderBounds(Clone clone)
     {
         int size = GameConfig.PowerUps.CloneDrawSize;
-        Color color = PlaceholderTextures.GetElementColor(player.Element) * GameConfig.PowerUps.CloneAlpha;
+        return new Rectangle(
+            (int)MathF.Round(clone.Position.X) - (size / 2), (int)MathF.Round(clone.Position.Y) - (size / 2), size, size);
+    }
 
-        for (int i = 0; i < clones.ActiveCount; i++)
-        {
-            Clone clone = clones.GetActive(i);
-            var bounds = new Rectangle(
-                (int)MathF.Round(clone.Position.X) - (size / 2), (int)MathF.Round(clone.Position.Y) - (size / 2), size, size);
-            if (visibleWorld.Intersects(bounds))
-            {
-                spriteBatch.Draw(_pixel, bounds, color);
-            }
-        }
+    /// <summary>Draws one clone placeholder. Call inside a camera-transformed batch.</summary>
+    public void DrawPlaceholder(SpriteBatch spriteBatch, Clone clone, Player player)
+    {
+        Color color = PlaceholderTextures.GetElementColor(player.Element) * GameConfig.PowerUps.CloneAlpha;
+        spriteBatch.Draw(_pixel, GetPlaceholderBounds(clone), color);
     }
 }

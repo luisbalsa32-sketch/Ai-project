@@ -25,6 +25,10 @@
     <UpToDateCheckInput Include="..\..\Content\Assets\**\*" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Sprite art loaded at runtime with Texture2D.FromStream (not through the Content Pipeline). -->
+    <None Include="Assets\Sprites\**\*.png;Assets\Sprites\**\*.jpeg;Assets\Sprites\**\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MonoGame.Framework.Native" Version="3.8.6.1" />
     <PackageReference Include="MonoGame.Runtime.Windows.DX12" Version="3.8.6.1" />
   </ItemGroup>

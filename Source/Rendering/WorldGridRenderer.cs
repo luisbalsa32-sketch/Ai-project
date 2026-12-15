@@ -37,6 +37,6 @@ public sealed class WorldGridRenderer
     }
 
     /// <summary>Integer division rounded toward negative infinity, so negative world coordinates tile correctly.</summary>
-    private static int FloorDivide(int value, int divisor) =>
+    public static int FloorDivide(int value, int divisor) =>
         value >= 0 ? value / divisor : ((value + 1) / divisor) - 1;
 }

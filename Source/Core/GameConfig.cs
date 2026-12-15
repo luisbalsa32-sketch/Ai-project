@@ -45,6 +45,105 @@ public static class GameConfig
     }
 
     /// <summary>
+    /// Sprite art, loaded at startup from files next to the executable and processed once (background removal,
+    /// crop, area downscale). Sprites are VISUAL ONLY: colliders and every gameplay value are elsewhere and unchanged.
+    /// </summary>
+    public static class Sprites
+    {
+        /// <summary>Folder under the output directory.</summary>
+        public const string Folder = "Assets/Sprites";
+
+        /// <summary>Extensions tried in order for each file name (the art comes as PNG and JPEG).</summary>
+        public static readonly string[] Extensions = { ".png", ".jpeg", ".jpg" };
+
+        /// <summary>File names (without extension) indexed by Element.</summary>
+        public static readonly string[] PlayerFiles = { "mage_arcane", "mage_fire", "mage_lightning" };
+
+        /// <summary>File names indexed by [EnemyType][Element] for the regular enemies.</summary>
+        public static readonly string[][] EnemyFiles =
+        {
+            new[] { "orc_arcane", "orc_fire", "orc_lightning" },
+            new[] { "demon_arcane", "demon_fire", "demon_lightning" },
+            new[] { "dragon_arcane", "dragon_fire", "dragon_lightning" },
+        };
+
+        public const string BossFile = "lethora";
+
+        public static readonly string[] GroundFiles = { "ground_01", "ground_02", "ground_03", "ground_04" };
+
+        /// <summary>
+        /// Height (virtual pixels), vertical draw offset and shadow of each character. The shadow is a soft ellipse
+        /// drawn under the sprite, <c>ShadowOffsetY</c> pixels below the entity's position.
+        /// </summary>
+        public static readonly SpriteSettings Player = new(Height: 32, OffsetY: 0, ShadowWidth: 16, ShadowHeight: 5, ShadowOffsetY: 14, ShadowAlpha: 0.35f);
+
+        /// <summary>Clones get their own smaller sprite (current clone/player size ratio), so nothing is scaled at draw time.</summary>
+        public static readonly SpriteSettings Clone = new(Height: 21, OffsetY: 0, ShadowWidth: 10, ShadowHeight: 4, ShadowOffsetY: 9, ShadowAlpha: 0.2f);
+
+        public static readonly SpriteSettings Orc = new(Height: 32, OffsetY: 0, ShadowWidth: 18, ShadowHeight: 5, ShadowOffsetY: 14, ShadowAlpha: 0.35f);
+
+        public static readonly SpriteSettings Demon = new(Height: 40, OffsetY: 0, ShadowWidth: 22, ShadowHeight: 6, ShadowOffsetY: 18, ShadowAlpha: 0.35f);
+
+        public static readonly SpriteSettings Dragon = new(Height: 56, OffsetY: 0, ShadowWidth: 34, ShadowHeight: 8, ShadowOffsetY: 25, ShadowAlpha: 0.35f);
+
+        public static readonly SpriteSettings Lethora = new(Height: 72, OffsetY: 0, ShadowWidth: 40, ShadowHeight: 9, ShadowOffsetY: 33, ShadowAlpha: 0.4f);
+
+        /// <summary>Draws the soft shadows. Static readonly so turning it off gives no unreachable-code warning.</summary>
+        public static readonly bool ShadowsEnabled = true;
+
+        /// <summary>Background key color of the character art (magenta).</summary>
+        public static readonly Color KeyColor = new(255, 0, 255);
+
+        /// <summary>Max per-channel difference from the key color for a border-connected pixel to be removed (JPEG noise).</summary>
+        public const int KeyTolerance = 90;
+
+        /// <summary>
+        /// Background holes enclosed by the art (between an arm and the body) are removed only if they are a single
+        /// region of at least <see cref="EnclosedKeyMinRegion"/> full-resolution pixels, all within this strict
+        /// tolerance of the key color. Set the min region to 0 to keep every enclosed pixel.
+        /// </summary>
+        public const int EnclosedKeyTolerance = 60;
+
+        public const int EnclosedKeyMinRegion = 150;
+
+        /// <summary>Edge pixels whose red and blue are both at least this and exceed green by <see cref="FringeTintThreshold"/> are removed.</summary>
+        public const int FringeMinRedBlue = 140;
+
+        public const int FringeTintThreshold = 90;
+
+        /// <summary>How far (0..1) the remaining edge pixels are blended toward their opaque neighbours.</summary>
+        public const float EdgeCleanupStrength = 0.5f;
+
+        /// <summary>Downscaled pixels with at least this average alpha become opaque; the rest transparent.</summary>
+        public const float AlphaThreshold = 0.5f;
+
+        /// <summary>Optional palette reduction of the character sprites to this many colors; 0 = off.</summary>
+        public const int PaletteSize = 0;
+
+        /// <summary>Ground tiles are downscaled to this size (virtual pixels) and tiled with no gaps.</summary>
+        public const int GroundTileSize = 128;
+
+        /// <summary>Relative frequency of each ground variant (same order as <see cref="GroundFiles"/>).</summary>
+        public static readonly int[] GroundVariantWeights = { 55, 20, 15, 10 };
+
+        /// <summary>The player faces left when the aim's X is below minus this (normalized aim), right above it.</summary>
+        public const float PlayerFacingDeadZone = 0.15f;
+
+        /// <summary>An enemy faces the player once it is more than this many pixels to either side (hysteresis).</summary>
+        public const float EnemyFacingDeadZone = 4f;
+
+        /// <summary>Settings of an enemy type (Lethora included).</summary>
+        public static SpriteSettings GetEnemy(EnemyType type) => type switch
+        {
+            EnemyType.Orc => Orc,
+            EnemyType.Demon => Demon,
+            EnemyType.Dragon => Dragon,
+            EnemyType.Lethora => Lethora,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown enemy type."),
+        };
+    }
+
+    /// <summary>
     /// Visual feedback only (no gameplay effect). Each effect can be switched off here. The switches are static
     /// readonly rather than const so turning one off does not produce unreachable-code warnings.
     /// </summary>
@@ -178,6 +277,12 @@ public static class GameConfig
 
         /// <summary>Debug builds only: kill every enemy through the normal death path.</summary>
         public const Keys DebugKillAllEnemies = Keys.K;
+
+        /// <summary>Debug builds only: switch between the sprite art and the placeholders (characters and ground).</summary>
+        public const Keys DebugToggleSprites = Keys.G;
+
+        /// <summary>Debug builds only: draw the collider circles of the player and the enemies.</summary>
+        public const Keys DebugToggleColliders = Keys.O;
     }
 
     /// <summary>Random number generation. One seedable Random is created at startup and injected.</summary>
@@ -613,6 +718,10 @@ public static class GameConfig
     {
         /// <summary>The frequent log lines (every hit, every death) start switched off.</summary>
         public const bool VerboseLogByDefault = false;
+
+        /// <summary>Collider outline colors of the player and the enemies.</summary>
+        public static readonly Color PlayerColliderColor = new(80, 255, 120);
+        public static readonly Color EnemyColliderColor = new(255, 70, 70);
 
         /// <summary>Seconds over which the overlay averages frame time, FPS and allocated bytes.</summary>
         public const float MeasureWindow = 1f;

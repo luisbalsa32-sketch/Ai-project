@@ -19,6 +19,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
 
     private SpriteBatch _spriteBatch = null!;
     private PlaceholderTextures _textures = null!;
+    private SpriteLibrary _sprites = null!;
     private BitmapFont _font = null!;
     private VirtualResolutionRenderer _renderer = null!;
     private bool _isApplyingResize;
@@ -50,6 +51,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _textures = new PlaceholderTextures(GraphicsDevice);
+        _sprites = new SpriteLibrary(GraphicsDevice);
         _font = new BitmapFont(GraphicsDevice);
         _renderer = new VirtualResolutionRenderer(GraphicsDevice, GameConfig.Display.VirtualWidth, GameConfig.Display.VirtualHeight);
         UpdateRendererDestination();
@@ -63,6 +65,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
     {
         _renderer.Dispose();
         _font.Dispose();
+        _sprites.Dispose();
         _textures.Dispose();
         _spriteBatch.Dispose();
         base.UnloadContent();
@@ -91,9 +94,9 @@ public class Game1 : Microsoft.Xna.Framework.Game
     private void RegisterStates()
     {
         Random random = GameConfig.Rng.UseFixedSeed ? new Random(GameConfig.Rng.FixedSeed) : new Random();
-        var playing = new PlayingState(_stateMachine, _input, _textures, _font, _renderer, random, title => Window.Title = title);
+        var playing = new PlayingState(_stateMachine, _input, _textures, _sprites, _font, _renderer, random, title => Window.Title = title);
 
-        _stateMachine.Register(new MainMenuState(_stateMachine, _input, _textures, _font, playing, Exit));
+        _stateMachine.Register(new MainMenuState(_stateMachine, _input, _textures, _sprites, _font, playing, Exit));
         _stateMachine.Register(playing);
         _stateMachine.Register(new PausedState(_stateMachine, _input, _textures, _font, playing));
         _stateMachine.Register(new RunEndedState(

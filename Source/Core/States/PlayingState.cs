@@ -19,6 +19,9 @@ namespace AIGame.Core.States;
 /// </summary>
 public sealed class PlayingState : IGameState
 {
+    // Room in the character draw list for the player and for Lethora, who is spawned on top of the enemy cap.
+    private const int CharacterDrawListMargin = 2;
+
     private readonly GameStateMachine _stateMachine;
     private readonly InputManager _input;
     private readonly VirtualResolutionRenderer _virtualRenderer;
@@ -49,12 +52,10 @@ public sealed class PlayingState : IGameState
     private readonly DropSystem _drops;
     private readonly BossController _boss;
 
-    private readonly WorldGridRenderer _gridRenderer;
-    private readonly PlayerRenderer _playerRenderer;
-    private readonly CloneRenderer _cloneRenderer;
+    private readonly GroundRenderer _groundRenderer;
+    private readonly CharacterRenderer _characterRenderer;
     private readonly PickupRenderer _pickupRenderer;
     private readonly ProjectileRenderer _projectileRenderer;
-    private readonly EnemyRenderer _enemyRenderer;
     private readonly EnemyProjectileRenderer _enemyProjectileRenderer;
     private readonly CrosshairRenderer _crosshairRenderer;
     private readonly ParticleRenderer _particleRenderer;
@@ -77,6 +78,7 @@ public sealed class PlayingState : IGameState
         GameStateMachine stateMachine,
         InputManager input,
         PlaceholderTextures textures,
+        SpriteLibrary sprites,
         BitmapFont font,
         VirtualResolutionRenderer virtualRenderer,
         Random random,
@@ -109,12 +111,15 @@ public sealed class PlayingState : IGameState
         _announcements = new AnnouncementQueue(_phases, _powerUps, _boss);
 
         var icons = new PowerUpIcons(textures.Pixel);
-        _gridRenderer = new WorldGridRenderer(textures.Pixel);
-        _playerRenderer = new PlayerRenderer(textures.Pixel);
-        _cloneRenderer = new CloneRenderer(textures.Pixel);
+        _groundRenderer = new GroundRenderer(sprites, new WorldGridRenderer(textures.Pixel));
+        _characterRenderer = new CharacterRenderer(
+            sprites,
+            new PlayerRenderer(textures.Pixel),
+            new CloneRenderer(textures.Pixel),
+            new EnemyRenderer(textures.Pixel),
+            GameConfig.MaxEnemies + GameConfig.PowerUps.MaxStacksPerType + CharacterDrawListMargin);
         _pickupRenderer = new PickupRenderer(textures.Pixel, icons);
         _projectileRenderer = new ProjectileRenderer(textures.Pixel);
-        _enemyRenderer = new EnemyRenderer(textures.Pixel);
         _enemyProjectileRenderer = new EnemyProjectileRenderer(textures.Pixel);
         _crosshairRenderer = new CrosshairRenderer(textures.Pixel);
         _particleRenderer = new ParticleRenderer(textures.Pixel);
@@ -130,7 +135,7 @@ public sealed class PlayingState : IGameState
 
 #if DEBUG
         _debug = new DebugTools(
-            stateMachine, input, font, random, setWindowTitle, _player, _phases, _spawnDirector, _groups, _enemies,
+            stateMachine, input, font, textures.Pixel, random, setWindowTitle, _player, _phases, _spawnDirector, _groups, _enemies,
             _projectiles, _enemyProjectiles, _powerUps, _pickups, _drops, _boss);
 #endif
 
@@ -305,20 +310,28 @@ public sealed class PlayingState : IGameState
     {
         Rectangle visibleWorld = _camera.VisibleWorldBounds;
 
-        // Shake only offsets the draw matrix; culling and aiming keep using the unshaken camera.
-        Vector2 shake = _shake.Offset;
-        visibleWorld.Inflate((int)MathF.Ceiling(MathF.Abs(shake.X)), (int)MathF.Ceiling(MathF.Abs(shake.Y)));
+        // Shake only offsets the draw matrix; culling and aiming keep using the unshaken camera. The offset is
+        // rounded so the sprites and ground tiles stay on whole pixels.
+        var shake = new Vector2(MathF.Round(_shake.Offset.X), MathF.Round(_shake.Offset.Y));
+        visibleWorld.Inflate((int)MathF.Abs(shake.X), (int)MathF.Abs(shake.Y));
         Matrix transform = _camera.Transform * Matrix.CreateTranslation(shake.X, shake.Y, 0f);
 
+#if DEBUG
+        bool useArt = !_debug.ShowPlaceholders;
+#else
+        const bool useArt = true;
+#endif
+
         spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
-        _gridRenderer.Draw(spriteBatch, visibleWorld);
+        _groundRenderer.Draw(spriteBatch, visibleWorld, useArt);
         _pickupRenderer.Draw(spriteBatch, _pickups, visibleWorld);
-        _enemyRenderer.Draw(spriteBatch, _enemies, visibleWorld);
-        _cloneRenderer.Draw(spriteBatch, _clones, _player, visibleWorld);
-        _playerRenderer.Draw(spriteBatch, _player);
+        _characterRenderer.Draw(spriteBatch, _player, _clones, _enemies, visibleWorld, useArt);
         _projectileRenderer.Draw(spriteBatch, _projectiles, visibleWorld);
         _enemyProjectileRenderer.Draw(spriteBatch, _enemyProjectiles, visibleWorld);
         _particleRenderer.Draw(spriteBatch, _particles, visibleWorld);
+#if DEBUG
+        _debug.DrawWorldOverlay(spriteBatch, visibleWorld);
+#endif
         spriteBatch.End();
     }
 

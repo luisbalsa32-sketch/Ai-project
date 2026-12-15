@@ -4,8 +4,10 @@ A 2D pixel-art survivors-style game made with [MonoGame](https://monogame.net/) 
 fires automatically toward the mouse. Survive three timed phases of growing enemy waves, then defeat the boss,
 Lethora.
 
-All art and text are placeholders generated in code (colored shapes and a pixel font), so there is no content to
-build or download.
+The player, enemies, Lethora and the ground use sprite art from `Platforms/WindowsDX12/Assets/Sprites`. It is
+loaded at startup without the Content Pipeline: the magenta background is removed and each image is scaled to its
+in-game size. A missing file falls back to a colored placeholder shape. Projectiles, pickups, effects and text are
+still generated in code.
 
 ## The game
 
@@ -69,6 +71,7 @@ load.
 | `Source/` | All game code. Every tunable value is in `Source/Core/GameConfig.cs`. |
 | `Platforms/WindowsDX12/` | The Windows entry point and window setup. |
 | `Tests/AIGame.Tests/` | The xUnit tests. |
-| `Content/`, `Resources/` | MonoGame content builder and app identity/icons (unused by the placeholder art). |
+| `Platforms/WindowsDX12/Assets/Sprites/` | Character and ground art, copied next to the executable at build time. |
+| `Content/`, `Resources/` | MonoGame content builder and app identity/icons (the sprite art does not use them). |
 | `AGENTS.md` | Design spec, coding rules and current status. |
 | `BALANCE.md` | Computed balance review and proposed value changes. |

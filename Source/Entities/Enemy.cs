@@ -56,6 +56,9 @@ public sealed class Enemy : IDamageable
     /// <summary>Seconds left of the white hit flash.</summary>
     public float HitFlashTimeRemaining { get; private set; }
 
+    /// <summary>Visual only: true when the sprite is drawn flipped (the player is to the left). Updated by EnemySystem.</summary>
+    public bool FacingLeft { get; set; }
+
     /// <summary>Initializes an enemy taken from the pool. The first attack is ready immediately.</summary>
     public void Spawn(EnemyType type, Element element, Vector2 position, EnemyStats stats, int groupId)
     {
@@ -69,6 +72,7 @@ public sealed class Enemy : IDamageable
         RangedCooldownRemaining = 0f;
         IsRepositioning = false;
         HitFlashTimeRemaining = 0f;
+        FacingLeft = false;
         IsAlive = true;
     }
 

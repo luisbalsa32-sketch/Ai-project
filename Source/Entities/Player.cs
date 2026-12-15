@@ -20,6 +20,9 @@ public sealed class Player
     /// <summary>Normalized direction from the player toward the mouse in world space.</summary>
     public Vector2 AimDirection { get; set; }
 
+    /// <summary>Visual only: true when the sprite is drawn flipped (aiming left, with a dead zone). Set with the aim.</summary>
+    public bool FacingLeft { get; set; }
+
     public float Hp { get; private set; }
 
     public float MaxHp { get; private set; }
@@ -102,6 +105,7 @@ public sealed class Player
     {
         Position = spawnPosition;
         AimDirection = GameConfig.Player.InitialAimDirection;
+        FacingLeft = AimDirection.X < 0f;
         Element = GameConfig.Player.StartingElement;
         InvulnerabilityTimeRemaining = 0f;
         IgnoresDamage = false;

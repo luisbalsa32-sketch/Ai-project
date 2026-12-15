@@ -52,7 +52,9 @@ public class AllocationTests
         private readonly PickupSystem _pickups;
         private readonly ParticleSystem _particles = new(GameConfig.Effects.MaxParticles, new Random(99));
         private readonly ScreenShake _shake = new(new Random(98));
+        private readonly ActorDrawList _drawList = new(GameConfig.MaxEnemies + GameConfig.PowerUps.MaxStacksPerType + 2);
         private float _aimAngle;
+        private long _groundChecksum;
 
         public World()
         {
@@ -121,6 +123,34 @@ public class AllocationTests
             Enemies.RemoveDead();
             _particles.Update(Frame);
             _shake.Update(Frame);
+            BuildDrawOrder();
+        }
+
+        // The draw-side work that runs every frame without a GraphicsDevice: the Y-sorted character list (as
+        // CharacterRenderer builds it) and the ground variant of every visible tile.
+        private void BuildDrawOrder()
+        {
+            _drawList.Clear();
+            for (int i = 0; i < Enemies.ActiveCount; i++)
+            {
+                _drawList.Add(ActorKind.Enemy, i, Enemies.GetActive(i).Position.Y);
+            }
+
+            for (int i = 0; i < _clones.ActiveCount; i++)
+            {
+                _drawList.Add(ActorKind.Clone, i, _clones.GetActive(i).Position.Y);
+            }
+
+            _drawList.Add(ActorKind.Player, 0, _player.Position.Y);
+            _drawList.Sort();
+
+            for (int row = -2; row <= 2; row++)
+            {
+                for (int column = -3; column <= 3; column++)
+                {
+                    _groundChecksum += GroundTileHash.PickVariant(column, row, GameConfig.Sprites.GroundVariantWeights);
+                }
+            }
         }
 
         private void RebuildGrid()

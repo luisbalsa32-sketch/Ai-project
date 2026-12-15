@@ -64,5 +64,7 @@ public sealed class PlayerController
         }
 
         player.AimDirection = offset / System.MathF.Sqrt(distanceSquared);
+        player.FacingLeft = FacingRules.ResolveFacingLeft(
+            player.FacingLeft, player.AimDirection.X, GameConfig.Sprites.PlayerFacingDeadZone);
     }
 }

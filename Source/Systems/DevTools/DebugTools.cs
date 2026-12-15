@@ -30,12 +30,14 @@ public sealed class DebugTools
     private readonly DebugPhaseInfo _phaseInfo;
     private readonly DebugOverlay _overlay;
     private readonly DebugStressTest _stress;
+    private readonly DebugColliderOverlay _colliders;
 
     /// <summary>Creates the tools over the run's systems (created once by PlayingState).</summary>
     public DebugTools(
         GameStateMachine stateMachine,
         InputManager input,
         BitmapFont font,
+        Texture2D pixel,
         Random random,
         Action<string> setWindowTitle,
         Player player,
@@ -61,10 +63,14 @@ public sealed class DebugTools
         _phaseInfo = new DebugPhaseInfo(setWindowTitle, phases, spawnDirector, groups, enemies, player, powerUps, pickups, boss);
         _overlay = new DebugOverlay(font, phases, enemies, projectiles, enemyProjectiles, pickups, groups);
         _stress = new DebugStressTest(enemies, powerUps, random);
+        _colliders = new DebugColliderOverlay(pixel, player, enemies);
     }
 
     /// <summary>True while F11 hides the HUD.</summary>
     public bool IsHudHidden { get; private set; }
+
+    /// <summary>True while G shows the placeholders instead of the sprite art.</summary>
+    public bool ShowPlaceholders { get; private set; }
 
     /// <summary>Resets the per-run tools (new run).</summary>
     public void Reset()
@@ -115,6 +121,9 @@ public sealed class DebugTools
     /// <summary>Draws the overlay if visible. Call inside a batch without the camera transform.</summary>
     public void DrawOverlay(SpriteBatch spriteBatch) => _overlay.Draw(spriteBatch);
 
+    /// <summary>Draws the world-space tools (collider outlines). Call inside the camera-transformed world batch.</summary>
+    public void DrawWorldOverlay(SpriteBatch spriteBatch, Rectangle visibleWorld) => _colliders.Draw(spriteBatch, visibleWorld);
+
     private void HandleToggles()
     {
         if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleHud))
@@ -135,6 +144,16 @@ public sealed class DebugTools
         if (_input.IsKeyPressed(GameConfig.Controls.DebugStressTest))
         {
             _stress.Toggle(_player);
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleSprites))
+        {
+            ShowPlaceholders = !ShowPlaceholders;
+        }
+
+        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleColliders))
+        {
+            _colliders.IsVisible = !_colliders.IsVisible;
         }
     }
 

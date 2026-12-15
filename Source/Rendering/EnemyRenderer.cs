@@ -2,16 +2,15 @@ using System;
 using AIGame.Core;
 using AIGame.Core.Enums;
 using AIGame.Entities;
-using AIGame.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Rendering;
 
 /// <summary>
-/// Draws living enemies as element-colored squares sized per type, with a type marker (Orc plain, Demon centre dot,
-/// Dragon inner frame, Lethora large with a darker inner square and a crown), a white hit flash and a small HP bar
-/// (not for Lethora, whose HP is on the boss bar). Enemies outside the view are skipped.
+/// Draws an enemy placeholder (an element-colored square sized per type, with a type marker: Orc plain, Demon centre
+/// dot, Dragon inner frame, Lethora a darker inner square and a crown, plus the white hit flash and pop) and the small
+/// enemy HP bar, which is also used above the sprites.
 /// </summary>
 public sealed class EnemyRenderer
 {
@@ -23,37 +22,31 @@ public sealed class EnemyRenderer
         _pixel = pixel;
     }
 
-    /// <summary>Draws the enemies. Call inside a camera-transformed batch.</summary>
-    public void Draw(SpriteBatch spriteBatch, EnemySystem enemies, Rectangle visibleWorld)
-    {
-        for (int i = 0; i < enemies.ActiveCount; i++)
-        {
-            Enemy enemy = enemies.GetActive(i);
-            if (enemy.IsAlive)
-            {
-                DrawEnemy(spriteBatch, enemy, visibleWorld);
-            }
-        }
-    }
-
-    private void DrawEnemy(SpriteBatch spriteBatch, Enemy enemy, Rectangle visibleWorld)
+    /// <summary>Top-left and size of an enemy's placeholder square (before the pop).</summary>
+    public static Rectangle GetPlaceholderBounds(Enemy enemy)
     {
         int size = GameConfig.Enemies.GetDrawSize(enemy.Type);
-        int x = (int)MathF.Round(enemy.Position.X) - (size / 2);
-        int y = (int)MathF.Round(enemy.Position.Y) - (size / 2);
-        var body = PopBody(enemy, x, y, size);
-        bool isBoss = enemy.Type == EnemyType.Lethora;
+        return new Rectangle(
+            (int)MathF.Round(enemy.Position.X) - (size / 2), (int)MathF.Round(enemy.Position.Y) - (size / 2), size, size);
+    }
 
-        // Lethora wears a crown instead of the small HP bar; her HP is on the screen-space boss bar.
-        int top = isBoss
-            ? y - GameConfig.Boss.CrownBaseHeight - GameConfig.Boss.CrownSpikeHeight
-            : y - GameConfig.Enemies.HpBarGap - GameConfig.Enemies.HpBarHeight;
-        var drawnArea = Rectangle.Union(new Rectangle(x, top, size, body.Bottom - top), body);
-        if (!visibleWorld.Intersects(drawnArea))
-        {
-            return;
-        }
+    /// <summary>
+    /// Area the placeholder covers, including the HP bar (or Lethora's crown) above it, for culling.
+    /// </summary>
+    public static Rectangle GetPlaceholderDrawnArea(Enemy enemy)
+    {
+        Rectangle body = GetPlaceholderBounds(enemy);
+        int above = enemy.Type == EnemyType.Lethora
+            ? GameConfig.Boss.CrownBaseHeight + GameConfig.Boss.CrownSpikeHeight
+            : GameConfig.Enemies.HpBarGap + GameConfig.Enemies.HpBarHeight;
+        int grow = (int)MathF.Ceiling(body.Width * GameConfig.Effects.EnemyPopScale / 2f);
+        return new Rectangle(body.X - grow, body.Y - above - grow, body.Width + (2 * grow), body.Height + above + (2 * grow));
+    }
 
+    /// <summary>Draws the placeholder body, its marker and (for Lethora) the crown. Call inside a camera-transformed batch.</summary>
+    public void DrawPlaceholder(SpriteBatch spriteBatch, Enemy enemy)
+    {
+        Rectangle body = PopBody(enemy, GetPlaceholderBounds(enemy));
         bool flashing = enemy.HitFlashTimeRemaining > 0f;
         Color bodyColor = flashing ? GameConfig.Enemies.HitFlashColor : PlaceholderTextures.GetElementColor(enemy.Element);
         spriteBatch.Draw(_pixel, body, bodyColor);
@@ -63,27 +56,40 @@ public sealed class EnemyRenderer
             DrawTypeMarker(spriteBatch, enemy.Type, body);
         }
 
-        if (isBoss)
+        if (enemy.Type == EnemyType.Lethora)
         {
             DrawCrown(spriteBatch, body);
         }
-        else
-        {
-            DrawHpBar(spriteBatch, enemy, x, top, size);
-        }
+    }
+
+    /// <summary>
+    /// Draws the small HP bar (not used for Lethora, whose HP is on the boss bar), its width the placeholder size,
+    /// centred on the enemy, with its bottom <see cref="GameConfig.Enemies.HpBarGap"/> above <paramref name="topOfBody"/>.
+    /// </summary>
+    public void DrawHpBar(SpriteBatch spriteBatch, Enemy enemy, int topOfBody)
+    {
+        int width = GameConfig.Enemies.GetDrawSize(enemy.Type);
+        int height = GameConfig.Enemies.HpBarHeight;
+        int x = (int)MathF.Round(enemy.Position.X) - (width / 2);
+        int y = topOfBody - GameConfig.Enemies.HpBarGap - height;
+        float ratio = enemy.MaxHp > 0f ? Math.Clamp(enemy.Hp / enemy.MaxHp, 0f, 1f) : 0f;
+        int fillWidth = (int)MathF.Ceiling(width * ratio);
+
+        spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), GameConfig.Enemies.HpBarBackColor);
+        spriteBatch.Draw(_pixel, new Rectangle(x, y, fillWidth, height), GameConfig.Enemies.HpBarFillColor);
     }
 
     // The body grows a little at the start of the hit flash and shrinks back as the flash ends (draw only, no knockback).
-    private static Rectangle PopBody(Enemy enemy, int x, int y, int size)
+    private static Rectangle PopBody(Enemy enemy, Rectangle body)
     {
         float flash = enemy.HitFlashTimeRemaining / GameConfig.Enemies.HitFlashDuration;
         if (!GameConfig.Effects.EnemyPopEnabled || flash <= 0f)
         {
-            return new Rectangle(x, y, size, size);
+            return body;
         }
 
-        int grow = (int)MathF.Round(size * GameConfig.Effects.EnemyPopScale * flash / 2f);
-        return new Rectangle(x - grow, y - grow, size + (2 * grow), size + (2 * grow));
+        int grow = (int)MathF.Round(body.Width * GameConfig.Effects.EnemyPopScale * flash / 2f);
+        return new Rectangle(body.X - grow, body.Y - grow, body.Width + (2 * grow), body.Height + (2 * grow));
     }
 
     // A base band on top of the body with three spikes: left, centre and right.
@@ -129,15 +135,5 @@ public sealed class EnemyRenderer
                     GameConfig.Boss.InnerSquareColor);
                 break;
         }
-    }
-
-    private void DrawHpBar(SpriteBatch spriteBatch, Enemy enemy, int x, int y, int width)
-    {
-        int height = GameConfig.Enemies.HpBarHeight;
-        float ratio = enemy.MaxHp > 0f ? Math.Clamp(enemy.Hp / enemy.MaxHp, 0f, 1f) : 0f;
-        int fillWidth = (int)MathF.Ceiling(width * ratio);
-
-        spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), GameConfig.Enemies.HpBarBackColor);
-        spriteBatch.Draw(_pixel, new Rectangle(x, y, fillWidth, height), GameConfig.Enemies.HpBarFillColor);
     }
 }

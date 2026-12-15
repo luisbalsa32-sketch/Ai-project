@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace AIGame.Rendering;
 
-/// <summary>Draws the placeholder player: a square in its element color that blinks while invulnerable.</summary>
+/// <summary>Draws the placeholder player (a square in its element color) and decides the invulnerability blink.</summary>
 public sealed class PlayerRenderer
 {
     private readonly Texture2D _pixel;
@@ -16,22 +16,8 @@ public sealed class PlayerRenderer
         _pixel = pixel;
     }
 
-    /// <summary>Draws the player. Call inside a camera-transformed batch.</summary>
-    public void Draw(SpriteBatch spriteBatch, Player player)
-    {
-        if (IsBlinkHidden(player))
-        {
-            return;
-        }
-
-        int size = GameConfig.Player.DrawSize;
-        int x = (int)System.MathF.Round(player.Position.X) - (size / 2);
-        int y = (int)System.MathF.Round(player.Position.Y) - (size / 2);
-        spriteBatch.Draw(_pixel, new Rectangle(x, y, size, size), PlaceholderTextures.GetElementColor(player.Element));
-    }
-
     /// <summary>During the post-hit invulnerability the player is hidden on every other blink interval.</summary>
-    private static bool IsBlinkHidden(Player player)
+    public static bool IsBlinkHidden(Player player)
     {
         float remaining = player.InvulnerabilityTimeRemaining;
         if (remaining <= 0f)
@@ -41,5 +27,14 @@ public sealed class PlayerRenderer
 
         int blinkIndex = (int)(remaining / GameConfig.Player.InvulnerabilityBlinkInterval);
         return blinkIndex % 2 == 0;
+    }
+
+    /// <summary>Draws the placeholder square. Call inside a camera-transformed batch; the caller handles the blink.</summary>
+    public void DrawPlaceholder(SpriteBatch spriteBatch, Player player)
+    {
+        int size = GameConfig.Player.DrawSize;
+        int x = (int)System.MathF.Round(player.Position.X) - (size / 2);
+        int y = (int)System.MathF.Round(player.Position.Y) - (size / 2);
+        spriteBatch.Draw(_pixel, new Rectangle(x, y, size, size), PlaceholderTextures.GetElementColor(player.Element));
     }
 }
