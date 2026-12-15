@@ -188,5 +188,5 @@ public sealed class PowerUpSystem
 
     [Conditional("DEBUG")]
     private static void LogPhaseReset(PhaseId newPhase) =>
-        Debug.WriteLine($"[PowerUp] all timed power-ups removed (phase change to {newPhase})");
+        DebugLog.Write($"[PowerUp] all timed power-ups removed (phase change to {newPhase})");
 }

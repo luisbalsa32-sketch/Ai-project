@@ -9,7 +9,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 #if DEBUG
 using AIGame.Systems.DevTools;
-using AIGame.UI.DevTools;
 #endif
 
 namespace AIGame.Core.States;
@@ -65,12 +64,7 @@ public sealed class PlayingState : IGameState
     private readonly HudRenderer _hud;
 
 #if DEBUG
-    private readonly DebugEnemySpawner _debugSpawner;
-    private readonly DebugPowerUpTools _debugPowerUps;
-    private readonly DebugPhaseInfo _debugPhaseInfo;
-    private readonly DebugOverlay _debugOverlay;
-    private readonly DebugStressTest _debugStress;
-    private bool _isHudHidden;
+    private readonly DebugTools _debug;
 #endif
 
     private Vector2 _mouseWorld;
@@ -135,12 +129,9 @@ public sealed class PlayingState : IGameState
         _hud = new HudRenderer(textures.Pixel, font, icons, _player, _phases, _enemies, _boss, _powerUps, _announcements);
 
 #if DEBUG
-        _debugSpawner = new DebugEnemySpawner(_enemies, random);
-        _debugPowerUps = new DebugPowerUpTools(_powerUps, _pickups, _drops);
-        _debugPhaseInfo = new DebugPhaseInfo(
-            setWindowTitle, _phases, _spawnDirector, _groups, _enemies, _player, _powerUps, _pickups, _boss);
-        _debugOverlay = new DebugOverlay(font, _phases, _enemies, _projectiles, _enemyProjectiles, _pickups, _groups);
-        _debugStress = new DebugStressTest(_enemies, _powerUps, random);
+        _debug = new DebugTools(
+            stateMachine, input, font, random, setWindowTitle, _player, _phases, _spawnDirector, _groups, _enemies,
+            _projectiles, _enemyProjectiles, _powerUps, _pickups, _drops, _boss);
 #endif
 
         StartNewRun();
@@ -181,8 +172,7 @@ public sealed class PlayingState : IGameState
         _announcements.StartRun();
         _hud.Reset();
 #if DEBUG
-        _debugPhaseInfo.Reset();
-        _debugStress.Reset();
+        _debug.Reset();
 #endif
     }
 
@@ -203,7 +193,7 @@ public sealed class PlayingState : IGameState
         }
 
 #if DEBUG
-        if (UpdateDebugShortcuts())
+        if (_debug.HandleKeys())
         {
             return;
         }
@@ -222,9 +212,7 @@ public sealed class PlayingState : IGameState
         _playerController.UpdateAim(_player, _mouseWorld);
 
 #if DEBUG
-        _debugSpawner.Update(_input, _player, _mouseWorld);
-        _debugPowerUps.Update(_input, _mouseWorld);
-        _debugStress.Update(_player);
+        _debug.UpdateTools(_mouseWorld);
 #endif
 
         _phases.Update(deltaTime, _enemies.AliveCount);
@@ -255,8 +243,7 @@ public sealed class PlayingState : IGameState
         _hud.Update(deltaTime);
 
 #if DEBUG
-        _debugPhaseInfo.Update(deltaTime);
-        _debugOverlay.Update(deltaTime);
+        _debug.UpdateReadouts(deltaTime);
 #endif
 
         // Player death wins: a frame where both happen is a Game Over, never a Victory.
@@ -274,7 +261,7 @@ public sealed class PlayingState : IGameState
 
     [System.Diagnostics.Conditional("DEBUG")]
     private void LogVictory() =>
-        System.Diagnostics.Debug.WriteLine($"[Boss] victory: Lethora dead and the field is clear ({_boss.GroupsSummoned} groups summoned)");
+        DebugLog.Write($"[Boss] victory: Lethora dead and the field is clear ({_boss.GroupsSummoned} groups summoned)");
 
     /// <summary>Draws the world and the HUD.</summary>
     public void Draw(SpriteBatch spriteBatch)
@@ -283,12 +270,12 @@ public sealed class PlayingState : IGameState
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 #if DEBUG
-        if (!_isHudHidden)
+        if (!_debug.IsHudHidden)
         {
             _hud.Draw(spriteBatch);
         }
 
-        _debugOverlay.Draw(spriteBatch);
+        _debug.DrawOverlay(spriteBatch);
 #else
         _hud.Draw(spriteBatch);
 #endif
@@ -340,90 +327,4 @@ public sealed class PlayingState : IGameState
         _collisionGrid.Clear();
         _enemies.RegisterColliders(_collisionGrid);
     }
-
-#if DEBUG
-    /// <summary>Debug-only keys. Returns true if the state changed and the rest of Update must be skipped.</summary>
-    private bool UpdateDebugShortcuts()
-    {
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugForceGameOver))
-        {
-            _stateMachine.ChangeState(GameState.GameOver);
-            return true;
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugForceVictory))
-        {
-            _stateMachine.ChangeState(GameState.Victory);
-            return true;
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleHud))
-        {
-            _isHudHidden = !_isHudHidden;
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleOverlay))
-        {
-            _debugOverlay.IsVisible = !_debugOverlay.IsVisible;
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugToggleVerboseLog))
-        {
-            DebugLog.VerboseEnabled = !DebugLog.VerboseEnabled;
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugStressTest))
-        {
-            _debugStress.Toggle(_player);
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugSkipPhase))
-        {
-            _phases.SkipToWaitingForClear();
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugKillAllEnemies))
-        {
-            _enemies.KillAll(includeBoss: false);
-        }
-
-        if (_input.IsKeyPressed(GameConfig.Controls.DebugJumpToBoss))
-        {
-            JumpToBossPhase();
-        }
-
-        Enemy? boss = _boss.Boss;
-        if (boss is not null)
-        {
-            if (_input.IsKeyPressed(GameConfig.Controls.DebugDamageBoss))
-            {
-                boss.TakeDamage(GameConfig.Boss.DebugDamage);
-            }
-
-            if (_input.IsKeyPressed(GameConfig.Controls.DebugSetBossLowHp))
-            {
-                boss.SetHpFraction(GameConfig.Boss.DebugHpFraction);
-            }
-        }
-
-        return false;
-    }
-
-    // Through the normal flow: clear the field, then end each remaining phase so PhaseManager advances one phase at a
-    // time (HP refill, power-up reset) and finally enters Boss and raises OnBossPhaseStarted.
-    private void JumpToBossPhase()
-    {
-        if (_phases.CurrentPhase == PhaseId.Boss)
-        {
-            return;
-        }
-
-        _enemies.KillAll();
-        while (_phases.CurrentPhase != PhaseId.Boss)
-        {
-            _phases.SkipToWaitingForClear();
-            _phases.Update(0f, _enemies.AliveCount);
-        }
-    }
-#endif
 }

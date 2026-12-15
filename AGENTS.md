@@ -127,3 +127,46 @@ Implement only the requested step. Keep it testable and playable.
 Put new constants in GameConfig. Reuse existing systems.
 Build, fix all warnings you introduced, and run.
 End each task with a short summary: files created/changed, how to test it manually, and any assumptions or open questions.
+11. Current status
+
+All of sections 1-9 are implemented and playable from the main menu to Victory / Game Over. The design values above are unchanged; balance proposals are in BALANCE.md and wait for approval.
+
+Note: the projects target net10.0-windows (MonoGame 3.8.6, WindowsDX12), not .NET 8 as section 1 says.
+
+Implemented systems:
+Core: GameConfig, enums, GameStateMachine (MainMenu, Playing, Paused, GameOver, Victory), RunOutcome, ElementRules, ObjectPool, CollisionMath, DebugLog.
+Rendering: VirtualResolutionRenderer (640x360, integer scaling, letterbox), Camera2D, ScreenShake, world/entity/particle renderers.
+Player: movement, aiming, auto-fire, phase stats, invulnerability, clones.
+Enemies: EnemySystem with pooled enemies, behaviors (chase melee, melee + ranged, ranged keep-distance), enemy projectiles.
+Collision: SpatialHashGrid broad-phase, swept projectile hits with pierce tracking, enemy separation, pickup touch, all in CollisionSystem.
+Flow: PhaseManager, SpawnDirector, GroupSpawner, EnemyGroupTracker, BossController (Lethora, summoning, guaranteed drop).
+Rewards: DropSystem, PickupSystem (magnet, lifetime), PowerUpSystem (independent 60 s stacks, type change).
+UI: code-generated BitmapFont, HudRenderer, AnnouncementQueue, power-up icons, RunStats, all screens.
+Effects: screen shake, pooled particles, enemy hit pop (toggles in GameConfig.Effects). Alt+Enter borderless fullscreen, minimum window size 640x360.
+
+Folder structure:
+Source/AI - enemy behaviors.
+Source/Core - config, enums, state machine and states (Core/States), pure rules and helpers.
+Source/Entities - Player, Enemy, Projectile, EnemyProjectile, Pickup.
+Source/Input - InputManager.
+Source/Rendering - camera, virtual resolution, renderers, screen shake.
+Source/Systems - gameplay systems; Systems/DevTools holds the Debug-only tools.
+Source/UI - font, HUD, announcements, icons; UI/DevTools holds the Debug-only overlay.
+Platforms/WindowsDX12 - entry point and platform-specific window setup.
+Tests/AIGame.Tests - xUnit tests.
+
+Tests: dotnet test Tests/AIGame.Tests (add -c Release for the Release build). They cover the rules of sections 3-8, frame-rate independence, the large-sample roll distributions, the run outcome and a zero-allocation check of the gameplay update at full load.
+
+Debug keys (Debug builds only; a Release build contains none of them):
+F1-F5 add a Fire Rate / Damage / Extra Projectile / Clone / Regeneration stack. F6-F8 drop an Arcane / Fire / Lightning type-change pickup at the mouse. F9 drops a guaranteed pickup at the mouse. F10 toggles a 100% drop chance.
+Z / X / C spawn an Orc / Demon / Dragon at the mouse. V spawns a ring of Orcs. B toggles god mode. K kills all enemies (not Lethora).
+N ends the current phase timer. M jumps to the boss phase. J damages Lethora. H sets Lethora to low HP.
+PageDown forces Game Over, PageUp forces Victory. F11 hides the HUD. F12 shows the debug overlay (frame time, FPS, GC counts, KB allocated per second, counts).
+L toggles the verbose log (every hit and death). P toggles the stress test (enemy cap, 5 clones, extra projectiles, fire-rate and damage stacks, god mode).
+The window title shows phase and spawn info in Debug builds.
+
+Known limitations:
+Art and text are code-generated placeholders; there is no sound.
+Only the WindowsDX12 platform project is set up and tested.
+Extra projectiles and clones add no damage against Dragons and Lethora at their keep distance (see BALANCE.md).
+Lethora's HP (7000) makes the boss fight very short; see the proposal in BALANCE.md.

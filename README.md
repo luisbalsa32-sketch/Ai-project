@@ -1,102 +1,74 @@
-# AIGame
+# Mage Survivors (working title)
 
-A clean, empty [MonoGame](https://monogame.net/) project for all supported desktop and mobile platforms, using the new MonoGame Content Builder.
+A 2D pixel-art survivors-style game made with [MonoGame](https://monogame.net/) 3.8 and C#. You play a mage who
+fires automatically toward the mouse. Survive three timed phases of growing enemy waves, then defeat the boss,
+Lethora.
 
-It contains no game code beyond a minimal `Game1` class and no content - a blank canvas for building any game.
+All art and text are placeholders generated in code (colored shapes and a pixel font), so there is no content to
+build or download.
 
-## Solution layout
+## The game
 
-| Folder | Purpose |
-| --- | --- |
-| `Source/` | Shared game code, compiled into every platform project. Start in `Game1.cs`. |
-| `Resources/` | Your game's identity, icons and platform art, referenced by every platform. One copy of each asset, no duplicates per platform. |
-| `Content/` | The Content Builder project. Put your raw assets under `Content/Assets/` and register them in `Content/Builder/Builder.cs`. Content is built automatically as part of each platform build. |
-| `Platforms/DesktopGL/` | Cross-platform OpenGL desktop (Windows, Linux, macOS). |
-| `Platforms/DesktopVK/` | Cross-platform Vulkan desktop (Windows, Linux, macOS). |
-| `Platforms/WindowsDX/` | Windows DirectX 11 desktop. |
-| `Platforms/WindowsDX12/` | Windows DirectX 12 desktop. |
-| `Platforms/Android/` | Android mobile (`net10.0-android`). |
-| `Platforms/iOS/` | iOS mobile (`net10.0-ios`, requires a Mac to build/deploy). |
+- **Elements.** Every attack and every enemy is Arcane (purple), Fire (orange) or Lightning (yellow).
+  Lightning beats Fire, Fire beats Arcane, Arcane beats Lightning: x1.5 damage on a strong match, x0.5 on a weak one.
+  You start as Arcane and change element only by picking up a type-change drop.
+- **Phases.** Phases 1, 2 and 3 each last 120 s. When the timer ends, spawning stops and the next phase starts once
+  every enemy is dead. Each phase raises your HP and damage and refills your HP.
+- **Enemies.** Orcs chase you and hit in melee. Demons chase you and also shoot from range. Dragons keep their
+  distance and shoot. Each comes in all three elements.
+- **Boss.** Lethora (Arcane) keeps her distance, shoots, and summons a new group of 12 enemies 5 s after her
+  current group is wiped out. Kill her and every enemy on the field to win.
+- **Drops.** Killed enemies may drop a timed power-up (60 s each, stackable): Fire Rate, Damage, Extra Projectile,
+  Clone and Regeneration. They may also drop a type-change pickup. All timed power-ups end when a phase changes.
 
-Each folder under `Platforms/` contains only its entry point and platform-specific configuration; all game logic lives once in `Source/`.
+## Controls
 
-## Naming your game
+| Key | Action |
+|---|---|
+| W A S D | Move |
+| Mouse | Aim (firing is automatic) |
+| Enter | Start (main menu) |
+| Esc | Pause / resume; quit from the main menu |
+| R | Restart (Game Over / Victory) |
+| Q | Back to the main menu (Pause / Game Over / Victory) |
+| Alt + Enter | Toggle borderless fullscreen |
 
-Everything that identifies your game lives in one file, [`Resources/Identity.props`](Resources/Identity.props). Every platform project imports it, so a value set there applies everywhere and no platform project file needs editing.
+The game pauses by itself when its window loses focus. Debug builds have extra keys (spawning, power-ups, stress
+test, overlay); they are listed in AGENTS.md, section 11.
 
-> [!TIP]
-> You can override any of these by editing the `csproj`, manifest or `Info.plist` directly, if you prefer.
+## Build and run
 
-| Property | What it sets |
-| --- | --- |
-| `AssemblyName`, `AssemblyTitle` | The name of the built executable. |
-| `ApplicationTitle` | The display name players see on the iOS home screen. |
-| `ApplicationId` | Your unique app identity. Becomes the Android package name and the iOS bundle identifier. Change this before publishing to any store. |
-| `ApplicationVersion` | Build number, incremented every store submission. Android `versionCode`, iOS `CFBundleVersion`. |
-| `ApplicationDisplayVersion` | Public version string. Android `versionName`, iOS `CFBundleShortVersionString`. |
-
-> [!NOTE]
-> The Android name shown under the launcher icon is the one exception: it comes from `Resources/Android/Values/strings.xml`, because Android reads it from a string resource so it can be localised.
-
-## Getting started
-
-Creating your project from the command line/terminal is as simple as:
-
-> [!TIP]
-> Alternatively, you can use Visual Studio, VS Code or Rider with the .NET templates installed.
-> See the [2D beginner tutorial](https://docs.monogame.net/articles/tutorials/building_2d_games/02_getting_started/index.html) for more information on getting your machine set up.
+Requirements: Windows and the .NET 10 SDK (the projects target `net10.0-windows`, MonoGame WindowsDX12).
 
 ```sh
-dotnet new monogame -n MyAwesomeGame --Platforms gl vk dx dx12
-cd MyAwesomeGame
-dotnet build
-dotnet run --project Platforms/DesktopGL
+dotnet build AIGame.sln
+dotnet run --project Platforms/WindowsDX12
 ```
 
-> [!IMPORTANT]
-> Build the solution once first. The Content Builder is a separate project that the platforms invoke rather than reference, so it needs one solution-wide restore before a single project will build on its own. The root folder holds only the solution, so a bare `dotnet build` builds every project. `dotnet run` still needs `--project` to choose a platform.
+Use `-c Release` for a build without any debug tools. Or open `AIGame.sln` in Visual Studio and run the
+`AIGame.WindowsDX12` project.
 
-Or open the solution in Visual Studio, VS Code or Rider and pick a platform launch profile. The `.vscode` folder holds one build task and one launch profile per selected platform.
+> Build the solution once before building a single project. The Content Builder is a separate project that the
+> platforms invoke instead of reference, so it needs one solution-wide restore first.
 
-> [!TIP]
-> The list of platforms supported by the template are as follows:
->
-> - gl    - OpenGL Desktop
-> - vk    - Vulkan Desktop
-> - dx    - Windows Desktop DirectX
-> - dx12  - Windows Desktop DirectX12
-> - android - Android mobile
-> - ios - iOS mobile
->
-> run `dotnet new monogame --help` for more details on the parameters for the template.
+## Tests
 
-## Adding content
+```sh
+dotnet test Tests/AIGame.Tests
+dotnet test Tests/AIGame.Tests -c Release
+```
 
-1. Drop asset files into `Content/Assets/`.
-2. Register them in `Content/Builder/Builder.cs` (see the commented examples in `Builder.GetContentCollection()`).
-3. Build - the Content Builder runs automatically before compilation and the built content is bundled per platform.
-4. Load assets in code with `Content.Load<T>("assetName")`.
+The xUnit tests cover the game rules (elements, phases, spawning, groups, drops, power-ups, boss, run outcome),
+frame-rate independence, large-sample roll distributions and a zero-allocation check of the gameplay update at full
+load.
 
-## Replacing the placeholder art
+## Project layout
 
-All project artwork is located under `Resources/`, linked into the projects that need them. Replace the files in place and keep the names, and every platform that uses one picks up the change.
-
-| Path | Used by |
-| --- | --- |
-| `Icon.png` | The 1024px master, also linked in as the iOS marketing icon. |
-| `Icon.ico`, `Icon.bmp` | All four desktop platforms. |
-| `Android/drawable-*/icon.png` | The Android launcher icon, one per screen density. |
-| `Android/drawable-*/splash.png` | The Android splash screen. |
-| `Android/Values/` | The resource entries that reference the Android art, plus the app name. |
-| `iOS/AppIcon.xcassets/` | The remaining iOS app icon sizes. |
-| `macOS/Icon.icns` | A macOS `.app` bundle, if you package one by hand. |
-
-Each platform subfolder also holds that platform's manifest, where it has one:
-
-- `iOS/Info.plist` sets supported orientations, status bar and device family for mobile devices.
-- `macOS/Info.plist` describes a macOS `.app` bundle, for the DesktopGL and DesktopVK platforms only. It is a template: `macOS/MacBundle.targets` fills in the `$(...)` tokens from `Identity.props` and writes the result next to the binaries. Edit this file, not the generated copy.
-
-## Notes
-
-The MonoGame version is managed centrally in `Directory.Packages.props`, to make it easier to update the entire project at once. You can still override it per project if you need to.
-
+| Folder | Contents |
+|---|---|
+| `Source/` | All game code. Every tunable value is in `Source/Core/GameConfig.cs`. |
+| `Platforms/WindowsDX12/` | The Windows entry point and window setup. |
+| `Tests/AIGame.Tests/` | The xUnit tests. |
+| `Content/`, `Resources/` | MonoGame content builder and app identity/icons (unused by the placeholder art). |
+| `AGENTS.md` | Design spec, coding rules and current status. |
+| `BALANCE.md` | Computed balance review and proposed value changes. |

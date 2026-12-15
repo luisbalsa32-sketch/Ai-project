@@ -73,7 +73,7 @@ public sealed class DebugPowerUpTools
         if (input.IsKeyPressed(GameConfig.Controls.DebugToggleAlwaysDrop))
         {
             _drops.AlwaysDrop = !_drops.AlwaysDrop;
-            Debug.WriteLine($"[Debug] 100% drop chance {(_drops.AlwaysDrop ? "ON" : "OFF")}");
+            DebugLog.Write($"[Debug] 100% drop chance {(_drops.AlwaysDrop ? "ON" : "OFF")}");
         }
     }
 }

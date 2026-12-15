@@ -131,6 +131,6 @@ public sealed class GroupSpawner
             }
         }
 
-        Debug.WriteLine(text.ToString());
+        DebugLog.Write(text.ToString());
     }
 }

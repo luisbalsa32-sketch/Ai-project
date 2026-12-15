@@ -55,7 +55,7 @@ public sealed class DebugEnemySpawner
         if (input.IsKeyPressed(GameConfig.Controls.DebugToggleGodMode))
         {
             player.IgnoresDamage = !player.IgnoresDamage;
-            Debug.WriteLine($"[Debug] God mode {(player.IgnoresDamage ? "ON" : "OFF")}");
+            DebugLog.Write($"[Debug] God mode {(player.IgnoresDamage ? "ON" : "OFF")}");
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class DebugEnemySpawner
         Element element = ElementRules.RollRandom(_random);
         if (_enemies.Spawn(type, element, position) is null)
         {
-            Debug.WriteLine($"[Debug] Enemy cap reached ({_enemies.Capacity}); {element} {type} not spawned.");
+            DebugLog.Write($"[Debug] Enemy cap reached ({_enemies.Capacity}); {element} {type} not spawned.");
         }
     }
 

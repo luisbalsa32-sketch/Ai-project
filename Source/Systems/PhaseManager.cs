@@ -118,7 +118,7 @@ public sealed class PhaseManager
 
     [System.Diagnostics.Conditional("DEBUG")]
     private void LogPhaseChanged(PhaseId oldPhase, PhaseId newPhase) =>
-        System.Diagnostics.Debug.WriteLine(
+        DebugLog.Write(
             $"[Phase] {oldPhase} -> {newPhase}: max HP {_player.MaxHp}, damage {_player.Stats.BaseDamage}, element {_player.Element}");
 
     private static float GetEffectiveDuration(PhaseDefinition definition)

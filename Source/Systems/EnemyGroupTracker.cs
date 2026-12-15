@@ -129,6 +129,6 @@ public sealed class EnemyGroupTracker
 
     [Conditional("DEBUG")]
     private static void LogBecameInactive(EnemyGroup group) =>
-        Debug.WriteLine(
+        DebugLog.Write(
             $"[Group] #{group.GroupId} inactive: {group.AliveCount}/{group.OriginalSize} alive (below {GameConfig.Spawning.InactiveGroupThreshold:P0})");
 }

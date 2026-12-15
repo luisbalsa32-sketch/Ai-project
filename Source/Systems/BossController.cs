@@ -202,17 +202,17 @@ public sealed class BossController
 
     [Conditional("DEBUG")]
     private static void LogBossSpawned(Enemy boss) =>
-        Debug.WriteLine($"[Boss] Lethora spawned at {boss.Position}: {boss.MaxHp} HP, element {boss.Element}");
+        DebugLog.Write($"[Boss] Lethora spawned at {boss.Position}: {boss.MaxHp} HP, element {boss.Element}");
 
     [Conditional("DEBUG")]
     private static void LogSummonTimerStarted(int groupId) =>
-        Debug.WriteLine($"[Boss] group #{groupId} fully dead: next summon in {GameConfig.Boss.SummonDelay} s");
+        DebugLog.Write($"[Boss] group #{groupId} fully dead: next summon in {GameConfig.Boss.SummonDelay} s");
 
     [Conditional("DEBUG")]
     private void LogBossDied(Vector2 position) =>
-        Debug.WriteLine($"[Boss] Lethora died at {position} after {GroupsSummoned} groups: summoning stopped");
+        DebugLog.Write($"[Boss] Lethora died at {position} after {GroupsSummoned} groups: summoning stopped");
 
     [Conditional("DEBUG")]
     private static void LogGuaranteedDrop(Vector2 position) =>
-        Debug.WriteLine($"[Boss] guaranteed drop spawned at {position}");
+        DebugLog.Write($"[Boss] guaranteed drop spawned at {position}");
 }
